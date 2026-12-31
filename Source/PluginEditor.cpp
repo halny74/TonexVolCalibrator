@@ -52,6 +52,11 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
 // watek MIDI: tylko ustawia flagi, reszta w timerCallback
 void TonexVolCalibratorAudioProcessorEditor::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& m)
 {
+    const auto* d = m.getRawData();
+    if (d[0] == 0xF8 || d[0] == 0xFE) return; // zegar i active sensing
+    lastRx = (d[0] << 16) | (m.getRawDataSize() > 1 ? d[1] << 8 : 0) | (m.getRawDataSize() > 2 ? d[2] : 0);
+    ++rxCount;
+
     if (m.isProgramChange()) presetChanged = true;
     else if (m.isControllerOfType (103)) receivedVolume = m.getControllerValue();
 }
@@ -154,7 +159,24 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (juce::Colours::grey);
     g.setFont (juce::FontOptions (12.0f));
-    g.drawText ("v1.4.0", getWidth() - 60, 4, 54, 16, juce::Justification::centredRight);
+    {
+        const int rx = lastRx.load(), st = rx >> 16, d1 = (rx >> 8) & 127, d2 = rx & 127;
+        juce::String text = "Odebrano z MIDI: nic";
+        if (rxCount.load() > 0)
+        {
+            if ((st & 0xF0) == 0xB0)      text = "CC " + juce::String (d1) + " = " + juce::String (d2);
+            else if ((st & 0xF0) == 0xC0) text = "PC " + juce::String (d1);
+            else                          text = "inny, status " + juce::String (st);
+            if (st < 0xF0) text << ", kanal " << ((st & 15) + 1);
+            text = "Odebrano z MIDI: " + text + "  (nr " + juce::String (rxCount.load()) + ")";
+        }
+        g.setColour (juce::Colours::skyblue);
+        g.setFont (juce::FontOptions (13.0f));
+        g.drawText (text, 8, getHeight() - 18, getWidth() - 16, 16, juce::Justification::centred);
+    }
+    g.setColour (juce::Colours::grey);
+    g.setFont (juce::FontOptions (12.0f));
+    g.drawText ("v1.5.0", getWidth() - 60, 4, 54, 16, juce::Justification::centredRight);
 
     if (matching)
     {

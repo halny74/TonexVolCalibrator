@@ -34,6 +34,7 @@ private:
     juce::Array<juce::MidiDeviceInfo> inputs;
     std::atomic<bool> presetChanged { false };
     std::atomic<int> receivedVolume { -1 };
+    std::atomic<int> lastRx { 0 }, rxCount { 0 }; // monitor MIDI
     std::unique_ptr<juce::MidiInput> midiIn; // ostatnie pole: zamykane jako pierwsze
     juce::TextButton measureButton { "START" }, refButton { "Zapisz jako wzorzec" };
 };
