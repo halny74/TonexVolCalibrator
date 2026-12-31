@@ -5,10 +5,13 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - id: ver
+        shell: bash
+        run: echo "v=$(sed -nE 's/^project\(.* VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
       - run: cmake -B build
       - run: cmake --build build --config Release --parallel 3
       - uses: actions/upload-artifact@v4
         with:
-          name: TonexVolCalibrator-win
+          name: TonexVolCalibrator-${{ steps.ver.outputs.v }}-win
           path: build/TonexVolCalibrator_artefacts/Release/
           if-no-files-found: error
