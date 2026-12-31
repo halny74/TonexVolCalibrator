@@ -26,6 +26,7 @@ private:
     std::unique_ptr<juce::MidiOutput> midi;
     juce::String status { "Wybierz wyjscie MIDI" };
     bool matching = false;
+    bool volumeKnown = false; // czy suwak pokazuje prawdziwa wartosc z pedalu
     double startedAt = 0, previousLufs = 0, dbPerStep = 0.3;
     int previousValue = -1, iteration = 0;
 

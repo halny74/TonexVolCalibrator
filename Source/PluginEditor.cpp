@@ -36,8 +36,11 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
     };
     addAndMakeVisible (inputBox);
     volume.setRange (0, 127, 1);
+    volume.textFromValueFunction = [] (double v) { return juce::String (v * 10.0 / 127.0, 1); };
+    volume.valueFromTextFunction = [] (const juce::String& t) { return t.replaceCharacter (',', '.').getDoubleValue() * 12.7; };
+    volume.updateText();
     volume.setValue (64, juce::dontSendNotification);
-    volume.onValueChange = [this] { stopMatch ("Recznie"); sendVolume ((int) volume.getValue()); };
+    volume.onValueChange = [this] { volumeKnown = true; stopMatch ("Recznie"); sendVolume ((int) volume.getValue()); };
     matchButton.onClick = [this] { matching ? stopMatch ("Przerwano") : startMatch(); };
     for (juce::Component* comp : { (juce::Component*) &midiBox, (juce::Component*) &channelBox,
                                    (juce::Component*) &volume, (juce::Component*) &matchButton })
@@ -59,10 +62,15 @@ void TonexVolCalibratorAudioProcessorEditor::timerCallback()
     {
         stopMatch ({});
         proc.restartMeasure();
+        volumeKnown = false;
         status = "Nowy preset, mierze";
     }
     const int incoming = receivedVolume.exchange (-1);
-    if (incoming >= 0 && ! matching) volume.setValue (incoming, juce::dontSendNotification);
+    if (incoming >= 0 && ! matching)
+    {
+        volume.setValue (incoming, juce::dontSendNotification);
+        volumeKnown = true;
+    }
 
     measureButton.setButtonText (proc.isMeasuring() ? "STOP" : "START");
     if (matching) matchStep();
@@ -82,8 +90,9 @@ void TonexVolCalibratorAudioProcessorEditor::startMatch()
     if (proc.refLufs.load() <= -70.f) { status = "Najpierw zapisz wzorzec"; return; }
     if (proc.isMeasuring()) proc.toggleMeasure();
     matching = true; iteration = 0; previousValue = -1; dbPerStep = 0.3;
-    volume.setValue (64, juce::dontSendNotification);
-    sendVolume (64);
+    if (! volumeKnown) volume.setValue (64, juce::dontSendNotification); // nieznana: start od 5.0
+    volumeKnown = true;
+    sendVolume ((int) volume.getValue());
     startedAt = juce::Time::getMillisecondCounterHiRes();
     status = "Graj rowno...";
 }
@@ -142,6 +151,20 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (46.0f));
     g.drawText (valid ? (d >= 0 ? "+" : "") + juce::String (d, 1) + " LU" : juce::String ("--.- LU"),
                 0, 10, getWidth(), 60, juce::Justification::centred);
+
+    g.setColour (juce::Colours::grey);
+    g.setFont (juce::FontOptions (12.0f));
+    g.drawText ("v1.4.0", getWidth() - 60, 4, 54, 16, juce::Justification::centredRight);
+
+    if (matching)
+    {
+        const double ms = juce::Time::getMillisecondCounterHiRes() - startedAt;
+        const int left = juce::jmax (0, (int) std::ceil ((4700.0 - ms) / 1000.0));
+        g.setColour (juce::Colours::yellow);
+        g.setFont (juce::FontOptions (18.0f));
+        g.drawText ("GRAJ!  proba " + juce::String (iteration + 1) + " z maks. 8, jeszcze " + juce::String (left) + " s",
+                    0, 62, getWidth(), 22, juce::Justification::centred);
+    }
 
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions (15.0f));
