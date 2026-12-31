@@ -3,6 +3,8 @@
 #include <array>
 #include <atomic>
 #include "Loudness.h"
+#include "TonexMidiMap.h"
+#include "Theme.h"
 
 class TonexVolCalibratorAudioProcessor : public juce::AudioProcessor
 {
@@ -35,7 +37,6 @@ public:
     double measureSeconds() const { return count.load (std::memory_order_acquire) * 0.1; }
     bool isMeasuring() const { return measuring.load (std::memory_order_relaxed); }
 
-    // Bezpieczny odczyt z buforow pomiarowych (z weryfikacja generacji)
     double measuredLufs() const;
     double measuredRms() const;
     double computeRecentLufs() const;
@@ -46,9 +47,14 @@ public:
     int getSavedPresetVolume (int pc) const;
     void setSavedPresetVolume (int pc, int ccValue);
 
+    // Stan parametrow i blokow TONEX
+    std::atomic<int> paramValues[TonexMidi::NumParams];
+    std::atomic<bool> blockStates[TonexMidi::NumBlocks];
+
     std::atomic<float> liveLufs { -120.0f }, liveRms { -120.0f };
-    std::atomic<float> refLufs { -120.0f }, refRms { -120.0f }; // -120 = brak wzorca
+    std::atomic<float> refLufs { -120.0f }, refRms { -120.0f };
     std::atomic<int> midiChannel { 1 };
+    std::atomic<int> skinTheme { static_cast<int> (SkinTheme::White) };
 
 private:
     double computeGatedSafe (const std::array<float, maxBlocks>& src, double offset) const;

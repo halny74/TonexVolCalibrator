@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(TonexVolCalibrator VERSION 1.6.1)
+project(TonexVolCalibrator VERSION 2.0.1)
 
-set(APP_VERSION_LABEL "1.6.1")
+set(APP_VERSION_LABEL "2.0.1")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -36,6 +36,8 @@ target_sources(TonexVolCalibrator
         Source/PluginProcessor.h
         Source/PluginEditor.h
         Source/Loudness.h
+        Source/TonexMidiMap.h
+        Source/Theme.h
 )
 
 target_compile_definitions(TonexVolCalibrator

@@ -9,6 +9,11 @@ TonexVolCalibratorAudioProcessor::TonexVolCalibratorAudioProcessor()
 {
     for (auto& v : presetVolumes) v.store (-1, std::memory_order_relaxed);
     for (auto& r : recent)        r.store (0.0f, std::memory_order_relaxed);
+
+    for (int i = 0; i < TonexMidi::NumParams; ++i)
+        paramValues[i].store (TonexMidi::params[i].defaultValue, std::memory_order_relaxed);
+    for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+        blockStates[i].store (false, std::memory_order_relaxed);
 }
 
 bool TonexVolCalibratorAudioProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -53,7 +58,7 @@ void TonexVolCalibratorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
             if (ax > blockPeak) blockPeak = ax;
 
             const double k = filter[ch].process (x);
-            sumK += (k * k) * invChannels; // poprawna normalizacja mono/stereo
+            sumK += (k * k) * invChannels;
             sumR += (x * x) * invChannels;
         }
 
@@ -74,7 +79,6 @@ void TonexVolCalibratorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
                         std::memory_order_relaxed);
         livePeakDb.store (peakDb, std::memory_order_relaxed);
 
-        // Lock-free zapis do bufora ostatnich 3 s (bez liczenia gated() na watku audio)
         recent[(size_t) recentIndex].store ((float) k, std::memory_order_relaxed);
         recentIndex = (recentIndex + 1) % 30;
 
@@ -166,16 +170,20 @@ void TonexVolCalibratorAudioProcessor::getStateInformation (juce::MemoryBlock& d
     xml.setAttribute ("refLufs", refLufs.load());
     xml.setAttribute ("refRms", refRms.load());
     xml.setAttribute ("midiChannel", midiChannel.load());
+    xml.setAttribute ("skinTheme", skinTheme.load());
 
     juce::String saved;
     for (int i = 0; i < 128; ++i)
     {
         const int v = presetVolumes[(size_t) i].load (std::memory_order_relaxed);
-        if (v >= 0)
-            saved << i << ":" << v << ",";
+        if (v >= 0) saved << i << ":" << v << ",";
     }
-    if (saved.isNotEmpty())
-        xml.setAttribute ("presetVolumes", saved);
+    if (saved.isNotEmpty()) xml.setAttribute ("presetVolumes", saved);
+
+    for (int i = 0; i < TonexMidi::NumParams; ++i)
+        xml.setAttribute ("param_" + juce::String (i), paramValues[i].load());
+    for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+        xml.setAttribute ("block_" + juce::String (i), blockStates[i].load() ? 1 : 0);
 
     copyXmlToBinary (xml, dest);
 }
@@ -187,6 +195,7 @@ void TonexVolCalibratorAudioProcessor::setStateInformation (const void* data, in
         refLufs.store ((float) xml->getDoubleAttribute ("refLufs", -120.0));
         refRms.store  ((float) xml->getDoubleAttribute ("refRms", -120.0));
         midiChannel.store (juce::jlimit (1, 16, xml->getIntAttribute ("midiChannel", 1)));
+        skinTheme.store (juce::jlimit (0, 2, xml->getIntAttribute ("skinTheme", 0)));
 
         for (auto& v : presetVolumes) v.store (-1, std::memory_order_relaxed);
         const auto saved = xml->getStringAttribute ("presetVolumes");
@@ -200,6 +209,12 @@ void TonexVolCalibratorAudioProcessor::setStateInformation (const void* data, in
                 setSavedPresetVolume (pc, val);
             }
         }
+
+        for (int i = 0; i < TonexMidi::NumParams; ++i)
+            paramValues[i].store (juce::jlimit (0, 127, xml->getIntAttribute ("param_" + juce::String (i),
+                                                                                TonexMidi::params[i].defaultValue)));
+        for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+            blockStates[i].store (xml->getIntAttribute ("block_" + juce::String (i), 0) != 0);
     }
 }
 
