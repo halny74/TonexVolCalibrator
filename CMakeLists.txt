@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(TonexVolCalibrator VERSION 1.6.1G)
+project(TonexVolCalibrator VERSION 1.6.1)
 
+set(APP_VERSION_LABEL "1.6.1G")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -23,7 +24,7 @@ juce_add_plugin(TonexVolCalibrator
     PLUGIN_MANUFACTURER_CODE Cust
     PLUGIN_CODE BCal
     FORMATS VST3 Standalone
-    PRODUCT_NAME "Tonex Volume Calibrator ${PROJECT_VERSION}"
+    PRODUCT_NAME "Tonex Volume Calibrator"
 )
 
 juce_generate_juce_header(TonexVolCalibrator)
@@ -32,6 +33,9 @@ target_sources(TonexVolCalibrator
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
+        Source/PluginProcessor.h
+        Source/PluginEditor.h
+        Source/Loudness.h
 )
 
 target_compile_definitions(TonexVolCalibrator
