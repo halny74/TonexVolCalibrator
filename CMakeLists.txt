@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 project(TonexVolCalibrator VERSION 1.6.1)
 
-set(APP_VERSION_LABEL "1.6.1G")
+set(APP_VERSION_LABEL "1.6.1")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
