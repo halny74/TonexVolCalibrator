@@ -31,23 +31,41 @@ public:
     void setStateInformation (const void*, int) override;
 
     void toggleMeasure();
-    void restartMeasure() { count = 0; resetRequest = true; measuring = true; }
-    double measureSeconds() const { return count.load() * 0.1; }
-    bool isMeasuring() const { return measuring.load(); }
-    double measuredLufs() const { return gated (lufsBlocks.data(), count.load(), -0.691, -10.0); }
-    double measuredRms() const  { return gated (rmsBlocks.data(), count.load(), 0.0, -10.0); }
+    void restartMeasure();
+    double measureSeconds() const { return count.load (std::memory_order_acquire) * 0.1; }
+    bool isMeasuring() const { return measuring.load (std::memory_order_relaxed); }
 
-    std::atomic<float> liveLufs { -120.0f }, liveRms { -120.0f }, recentLufs { -120.0f }; // recent = ostatnie 3 s
+    // Bezpieczny odczyt z buforow pomiarowych (z weryfikacja generacji)
+    double measuredLufs() const;
+    double measuredRms() const;
+    double computeRecentLufs() const;
+    double getMeasuredPeakDb() const { return measuredPeakDb.load (std::memory_order_relaxed); }
+    double getLivePeakDb() const     { return livePeakDb.load (std::memory_order_relaxed); }
+
+    // Pamiec ustawien per preset (CC 103 dla PC 0..127)
+    int getSavedPresetVolume (int pc) const;
+    void setSavedPresetVolume (int pc, int ccValue);
+
+    std::atomic<float> liveLufs { -120.0f }, liveRms { -120.0f };
     std::atomic<float> refLufs { -120.0f }, refRms { -120.0f }; // -120 = brak wzorca
+    std::atomic<int> midiChannel { 1 };
 
 private:
+    double computeGatedSafe (const std::array<float, maxBlocks>& src, double offset) const;
+
     std::array<float, maxBlocks> lufsBlocks {}, rmsBlocks {};
     std::array<double, 4> liveK {}, liveR {};
-    std::array<float, 30> recent {};
+    std::array<std::atomic<float>, 30> recent {};
     int recentIndex = 0;
+
     std::atomic<int> count { 0 };
+    std::atomic<uint32_t> measureGen { 0 };
     std::atomic<bool> measuring { false }, resetRequest { false };
+    std::atomic<float> livePeakDb { -120.0f }, measuredPeakDb { -120.0f };
+
+    std::array<std::atomic<int>, 128> presetVolumes {};
+
     KFilter filter[2];
-    double sumK = 0, sumR = 0;
+    double sumK = 0, sumR = 0, blockPeak = 0;
     int blockSize = 4800, filled = 0, liveIndex = 0;
 };

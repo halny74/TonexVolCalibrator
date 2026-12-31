@@ -5,6 +5,7 @@
 struct Biquad
 {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    void reset() noexcept { z1 = 0; z2 = 0; }
     double process (double x) noexcept
     {
         const double y = b0 * x + z1;
@@ -30,6 +31,8 @@ struct KFilter
         Q = 0.5003270373238773;
         a0 = 1 + K / Q + K * K;
         hp = { 1, -2, 1, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0 };
+        shelf.reset();
+        hp.reset();
     }
     double process (double x) noexcept { return hp.process (shelf.process (x)); }
 };
@@ -43,6 +46,7 @@ inline double toDb (double power, double offset) noexcept
 // relativeDb = -10 (bramka wzgledna LUFS)
 inline double gated (const float* e, int n, double offset, double relativeDb) noexcept
 {
+    if (n < 4) return -120.0;
     double threshold = -70.0, result = -120.0;
     for (int pass = 0; pass < 2; ++pass)
     {
