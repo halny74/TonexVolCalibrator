@@ -1,16 +1,27 @@
 name: build
 on: [push, workflow_dispatch]
+
 jobs:
   build:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
       - id: ver
         shell: bash
-        run: echo "v=$(sed -nE 's/^project\(.* VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
-      - run: cmake -B build
-      - run: cmake --build build --config Release --parallel 3
-      - uses: actions/upload-artifact@v4
+        run: |
+          v=$(sed -nE 's/^project\(.* VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          if [ -z "$v" ]; then v="2.0.1"; fi
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Configure CMake
+        run: cmake -B build
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
         with:
           name: TonexVolCalibrator-${{ steps.ver.outputs.v }}-win
           path: build/TonexVolCalibrator_artefacts/Release/
