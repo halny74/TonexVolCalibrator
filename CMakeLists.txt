@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(TonexVolCalibrator VERSION 2.0.4)
+project(TonexVolCalibrator VERSION 2.0.5)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
