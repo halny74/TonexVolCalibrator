@@ -43,11 +43,9 @@ public:
     double getMeasuredPeakDb() const { return measuredPeakDb.load (std::memory_order_relaxed); }
     double getLivePeakDb() const     { return livePeakDb.load (std::memory_order_relaxed); }
 
-    // Pamiec ustawien per preset (CC 103 dla PC 0..127)
     int getSavedPresetVolume (int pc) const;
     void setSavedPresetVolume (int pc, int ccValue);
 
-    // Stan parametrow i blokow TONEX
     std::atomic<int> paramValues[TonexMidi::NumParams];
     std::atomic<bool> blockStates[TonexMidi::NumBlocks];
 

@@ -3,7 +3,7 @@
 
 namespace TonexMidi
 {
-    // Domyslne numery CC dla pedalu TONEX (zgodne ze standardowa specyfikacja MIDI TONEX Pedal).
+    // Domyslne numery CC dla pedalu TONEX.
     // W razie roznic w firmware mozna je łatwo skorygowac w tym jednym miejscu.
     enum ParamIndex
     {

@@ -6,14 +6,12 @@ static juce::String fmt (double v) { return v <= -70.0 ? juce::String ("--.-") :
 TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (TonexVolCalibratorAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p)
 {
-    // Skorki
     for (auto* b : { &skinWhiteBtn, &skinBlackBtn, &skinSilverBtn })
         addAndMakeVisible (*b);
     skinWhiteBtn.onClick  = [this] { applyTheme (SkinTheme::White); };
     skinBlackBtn.onClick  = [this] { applyTheme (SkinTheme::Black); };
     skinSilverBtn.onClick = [this] { applyTheme (SkinTheme::Silver); };
 
-    // Lewy panel: MIDI & Kalibracja
     addAndMakeVisible (measureButton);
     addAndMakeVisible (refButton);
     addAndMakeVisible (matchButton);
@@ -71,7 +69,6 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
         status = midiIn != nullptr ? "Nasluchuje Toneksa" : "Nie mozna otworzyc wejscia MIDI";
     };
 
-    // Prawy panel: Galki parametrow TONEX
     for (int i = 0; i < TonexMidi::NumParams; ++i)
     {
         auto& k = paramKnobs[(size_t) i];
@@ -111,7 +108,6 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
         addAndMakeVisible (valLbl);
     }
 
-    // Prawy panel: Przelaczniki blokow FX
     for (int i = 0; i < TonexMidi::NumBlocks; ++i)
     {
         auto& btn = blockButtons[(size_t) i];
@@ -377,8 +373,8 @@ void TonexVolCalibratorAudioProcessorEditor::drawThinMeter (juce::Graphics& g, j
     g.setColour (pal.panelBorder);
     g.drawRoundedRectangle (bounds.toFloat(), 6.0f, 1.0f);
 
-    constexpr int numBars = 21; // -10 .. +10
-    const float gap = 2.0f;     // minimalny odstep
+    constexpr int numBars = 41; // -20 .. +20
+    const float gap = 1.5f;
     const float innerX = bounds.getX() + 10.0f;
     const float innerW = bounds.getWidth() - 20.0f;
     const float barW = (innerW - gap * (numBars - 1)) / numBars;
@@ -387,34 +383,34 @@ void TonexVolCalibratorAudioProcessorEditor::drawThinMeter (juce::Graphics& g, j
 
     for (int i = 0; i < numBars; ++i)
     {
-        const int val = i - 10;
+        const int val = i - 20;
         const int absV = std::abs (val);
         const float x = innerX + i * (barW + gap);
 
         bool active = false;
         if (valid)
         {
-            const int rounded = juce::jlimit (-10, 10, juce::roundToInt (deltaLu));
+            const int rounded = juce::jlimit (-20, 20, juce::roundToInt (deltaLu));
             if (val == 0)      active = (rounded == 0);
             else if (val < 0)  active = (rounded <= val);
             else               active = (rounded >= val);
         }
 
-        juce::Colour c = (absV <= 1) ? pal.lcdLitGreen
-                       : (absV <= 3) ? pal.lcdLitAmber
+        juce::Colour c = (absV <= 2) ? pal.lcdLitGreen
+                       : (absV <= 7) ? pal.lcdLitAmber
                                      : pal.lcdLitRed;
 
         g.setColour (active ? c : pal.lcdUnlit);
-        g.fillRoundedRectangle (x, barY, barW, barH, 1.5f);
+        g.fillRoundedRectangle (x, barY, barW, barH, 1.2f);
     }
 
     // Podzialka co 5
     g.setColour (pal.textSub);
-    g.setFont (juce::FontOptions (11.0f));
+    g.setFont (juce::FontOptions (10.0f));
     const int labelY = bounds.getBottom() + 2;
-    for (const int tick : { -10, -5, 0, 5, 10 })
+    for (const int tick : { -20, -15, -10, -5, 0, 5, 10, 15, 20 })
     {
-        const int idx = tick + 10;
+        const int idx = tick + 20;
         const float cx = innerX + idx * (barW + gap) + barW * 0.5f;
         const juce::String txt = (tick > 0 ? "+" : "") + juce::String (tick);
         g.drawText (txt, (int) (cx - 16), labelY, 32, 16, juce::Justification::centred);
@@ -444,10 +440,8 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
 {
     const auto pal = getPalette (static_cast<SkinTheme> (proc.skinTheme.load()));
 
-    // Tlo i obudowa
     g.fillAll (pal.chassisBg);
 
-    // Gorny pasek
     g.setColour (pal.headerBg);
     g.fillRect (0, 0, getWidth(), 44);
     g.setColour (juce::Colours::white.withAlpha (0.95f));
@@ -455,9 +449,8 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("TONEX VOL CALIBRATOR", 18, 0, 230, 44, juce::Justification::centredLeft);
     g.setColour (juce::Colours::grey);
     g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    g.drawText ("v2.0.1", 218, 0, 70, 44, juce::Justification::centredLeft);
+    g.drawText ("v2.0.2", 218, 0, 70, 44, juce::Justification::centredLeft);
 
-    // Panele
     auto leftPanel  = juce::Rectangle<int> (16, 58, 464, 486);
     auto rightPanel = juce::Rectangle<int> (496, 58, 468, 486);
 
@@ -469,14 +462,13 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawRoundedRectangle (r->toFloat(), 10.0f, 1.2f);
     }
 
-    // Naglowki paneli
     g.setColour (pal.textMain);
     g.setFont (juce::FontOptions (12.5f, juce::Font::bold));
     g.drawText ("CALIBRATION & MEASUREMENT", leftPanel.getX() + 18, leftPanel.getY() + 10, 300, 20, juce::Justification::centredLeft);
     g.drawText ("TONEX PARAMETERS (MANUAL CC)", rightPanel.getX() + 18, rightPanel.getY() + 10, 280, 20, juce::Justification::centredLeft);
     g.drawText ("EFFECTS / BLOCKS", rightPanel.getX() + 18, rightPanel.getY() + 318, 220, 20, juce::Justification::centredLeft);
 
-    // Ekran LCD w lewym panelu (bardzo ciemne niepodswietlone segmenty)
+    // Ekran LCD z rozjasnionymi niepodswietlonymi segmentami
     auto lcd = juce::Rectangle<int> (leftPanel.getX() + 16, leftPanel.getY() + 36, leftPanel.getWidth() - 32, 76);
     g.setColour (pal.lcdBg);
     g.fillRoundedRectangle (lcd.toFloat(), 8.0f);
@@ -490,13 +482,12 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     const bool valid = now > -70.0 && refL > -70.0;
     const double d = now - refL;
 
-    // Ciemne tlo segmentow LCD (prawie niewidoczne, zeby nie zaklocaly czytelnosci)
     g.setColour (pal.lcdUnlit);
-    g.setFont (juce::FontOptions (42.0f, juce::Font::bold));
-    g.drawText ("888.8 LU", lcd.withTrimmedBottom (18), juce::Justification::centred);
+    g.setFont (juce::FontOptions (38.0f, juce::Font::bold));
+    g.drawText ("88", lcd.withTrimmedBottom (18).removeFromLeft (90), juce::Justification::centred);
+    g.drawText ("88", lcd.withTrimmedBottom (18).removeFromRight (90), juce::Justification::centred);
 
-    // Aktywny napis na LCD
-    g.setColour (! valid ? pal.lcdUnlit.brighter (0.15f)
+    g.setColour (! valid ? pal.lcdUnlit.brighter (0.18f)
                  : std::abs (d) <= 1.0 ? pal.lcdLitGreen
                  : std::abs (d) <= 3.0 ? pal.lcdLitAmber
                                        : pal.lcdLitRed);
@@ -509,20 +500,18 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("TARGET: " + fmt (refL) + " LUFS   |   " + presetStr,
                 lcd.withTop (lcd.getBottom() - 22), juce::Justification::centred);
 
-    // Cienkie paski miernika LUFS (-10 .. +10, podzialka co 5)
     auto meterRect = juce::Rectangle<int> (leftPanel.getX() + 16, lcd.getBottom() + 12, leftPanel.getWidth() - 32, 30);
     drawThinMeter (g, meterRect, d, valid, pal);
 
-    // Diody stanu GRAC / GOTOWE
-    const juce::String gracLabel = matching
-        ? ("GRAC (proba " + juce::String (iteration + 1) + "/8)")
-        : "GRAC";
+    // Diody stanu GRAJ / GOTOWE
+    const juce::String grajLabel = matching
+        ? ("GRAJ (proba " + juce::String (iteration + 1) + "/8)")
+        : "GRAJ";
     drawStatusLedPill (g, juce::Rectangle<int> (leftPanel.getX() + 16, meterRect.getBottom() + 26, 208, 30),
-                       gracLabel, pal.lcdLitAmber, matching, pal);
+                       grajLabel, pal.lcdLitAmber, matching, pal);
     drawStatusLedPill (g, juce::Rectangle<int> (leftPanel.getRight() - 224, meterRect.getBottom() + 26, 208, 30),
                        "GOTOWE", pal.lcdLitGreen, matchDone && ! matching, pal);
 
-    // Pomiary tekstowe
     int ty = meterRect.getBottom() + 68;
     g.setColour (pal.textMain);
     g.setFont (juce::FontOptions (12.8f));
@@ -538,7 +527,6 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
             livePk > -0.5 ? pal.lcdLitRed : pal.textMain);
     rowTxt ("STATUS:   " + status, pal.accent);
 
-    // Log MIDI z nazwami komunikatow
     auto logBox = juce::Rectangle<int> (leftPanel.getX() + 16, leftPanel.getBottom() - 48, leftPanel.getWidth() - 32, 36);
     g.setColour (pal.logBg);
     g.fillRoundedRectangle (logBox.toFloat(), 6.0f);
@@ -559,12 +547,10 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
 
 void TonexVolCalibratorAudioProcessorEditor::resized()
 {
-    // Przelaczniki skorek w naglowku
     skinSilverBtn.setBounds (getWidth() - 82,  8, 66, 28);
     skinBlackBtn.setBounds  (getWidth() - 154, 8, 66, 28);
     skinWhiteBtn.setBounds  (getWidth() - 226, 8, 66, 28);
 
-    // Lewy panel
     auto leftX = 32;
     auto leftW = 432;
     midiBox.setBounds       (leftX, 342, leftW - 108, 28);
@@ -575,7 +561,6 @@ void TonexVolCalibratorAudioProcessorEditor::resized()
     refButton.setBounds     (leftX + (leftW - 10) / 2 + 10, 412, (leftW - 10) / 2, 34);
     matchButton.setBounds   (leftX, 452, leftW, 38);
 
-    // Prawy panel: galki 4x2
     const int rx = 512;
     const int rw = 436;
     syncButton.setBounds (rx + rw - 74, 68, 74, 24);
@@ -596,7 +581,6 @@ void TonexVolCalibratorAudioProcessorEditor::resized()
         paramValueLabels[(size_t) i].setBounds (x, y + 104, colW, 18);
     }
 
-    // Bloki FX (3 w pierwszym rzedzie, 2 + Reset Chain w drugim)
     const int fxY = 408;
     const int fxGap = 10;
     const int fxW = (rw - fxGap * 2) / 3;

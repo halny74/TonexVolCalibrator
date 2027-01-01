@@ -45,7 +45,7 @@ inline ThemePalette getPalette (SkinTheme theme)
                 juce::Colour (0xff14161a), // knobRing
                 juce::Colour (0xffe5e7eb), // knobTick
                 juce::Colour (0xff0b0c0e), // lcdBg
-                juce::Colour (0xff14100a), // lcdUnlit (bardzo ciemne)
+                juce::Colour (0xff2b261b), // lcdUnlit (jasniejsze, ale nadal dyskretne)
                 juce::Colour (0xfff59e0b), // lcdLitAmber
                 juce::Colour (0xff22c55e), // lcdLitGreen
                 juce::Colour (0xffef4444), // lcdLitRed
@@ -68,7 +68,7 @@ inline ThemePalette getPalette (SkinTheme theme)
                 juce::Colour (0xff8a919c), // knobRing
                 juce::Colour (0xff1f2937), // knobTick
                 juce::Colour (0xff0b0c0e), // lcdBg
-                juce::Colour (0xff14100a), // lcdUnlit (bardzo ciemne)
+                juce::Colour (0xff2b261b), // lcdUnlit
                 juce::Colour (0xfff59e0b), // lcdLitAmber
                 juce::Colour (0xff22c55e), // lcdLitGreen
                 juce::Colour (0xffef4444), // lcdLitRed
@@ -92,7 +92,7 @@ inline ThemePalette getPalette (SkinTheme theme)
                 juce::Colour (0xffb8bec7), // knobRing
                 juce::Colour (0xff1f2329), // knobTick
                 juce::Colour (0xff0b0c0e), // lcdBg
-                juce::Colour (0xff14100a), // lcdUnlit (bardzo ciemne)
+                juce::Colour (0xff2b261b), // lcdUnlit
                 juce::Colour (0xfff59e0b), // lcdLitAmber
                 juce::Colour (0xff22c55e), // lcdLitGreen
                 juce::Colour (0xffef4444), // lcdLitRed

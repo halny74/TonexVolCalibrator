@@ -17,7 +17,6 @@ public:
         const float cx = x + width * 0.5f;
         const float cy = y + height * 0.5f;
 
-        // Kreski podzialki dookola galki (jak w TONEX Pedal)
         const int numTicks = 11;
         g.setColour (palette.textSub.withAlpha (0.75f));
         for (int i = 0; i < numTicks; ++i)
@@ -31,7 +30,6 @@ public:
                         (i == 0 || i == 5 || i == 10) ? 1.8f : 1.1f);
         }
 
-        // Cien + korpus galki
         g.setColour (juce::Colours::black.withAlpha (0.18f));
         g.fillEllipse (cx - radius + 1.5f, cy - radius + 2.5f, radius * 2.0f, radius * 2.0f);
 
@@ -44,7 +42,6 @@ public:
         g.setGradientFill (grad);
         g.fillEllipse (cx - innerR, cy - innerR, innerR * 2.0f, innerR * 2.0f);
 
-        // Wskaznik pozycji
         const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
         g.setColour (palette.knobTick);
         g.drawLine (cx + innerR * 0.25f * std::sin (angle), cy - innerR * 0.25f * std::cos (angle),
@@ -80,18 +77,15 @@ private:
     TonexVolCalibratorAudioProcessor& proc;
     TonexKnobLookAndFeel knobLnf;
 
-    // Przelaczniki skorki
     juce::TextButton skinWhiteBtn { "WHITE" };
     juce::TextButton skinBlackBtn { "BLACK" };
     juce::TextButton skinSilverBtn { "SILVER" };
 
-    // Lewy panel: MIDI & Kalibracja
     juce::ComboBox midiBox, channelBox, inputBox;
     juce::TextButton measureButton { "START / STOP" };
     juce::TextButton refButton { "ZAPISZ WZORZEC" };
     juce::TextButton matchButton { "DOPASUJ MODEL.VOL" };
 
-    // Prawy panel: Galki i bloki TONEX
     std::array<juce::Slider, TonexMidi::NumParams> paramKnobs;
     std::array<juce::Label, TonexMidi::NumParams> paramLabels;
     std::array<juce::Label, TonexMidi::NumParams> paramValueLabels;
@@ -117,5 +111,5 @@ private:
     std::atomic<int> receivedCcNum { -1 };
     std::atomic<int> receivedCcVal { -1 };
     std::atomic<int> lastRxStatus { 0 }, lastRxD1 { 0 }, lastRxD2 { 0 }, rxCount { 0 };
-    std::unique_ptr<juce::MidiInput> midiIn; // ostatnie pole: zamykane jako pierwsze
+    std::unique_ptr<juce::MidiInput> midiIn;
 };
