@@ -43,8 +43,6 @@ public:
     double getMeasuredPeakDb() const { return measuredPeakDb.load (std::memory_order_relaxed); }
     double getLivePeakDb() const     { return livePeakDb.load (std::memory_order_relaxed); }
 
-    int getSavedPresetVolume (int pc) const;
-    void setSavedPresetVolume (int pc, int ccValue);
 
     juce::String getPresetLabel (int pc) const;
     void setPresetLabel (int pc, const juce::String& label);
@@ -70,9 +68,8 @@ private:
     std::atomic<bool> measuring { false }, resetRequest { false };
     std::atomic<float> livePeakDb { -120.0f }, measuredPeakDb { -120.0f };
 
-    std::array<std::atomic<int>, 128> presetVolumes {};
     mutable juce::CriticalSection presetNameLock;
-    std::array<juce::String, 128> presetNames {};
+    std::array<juce::String, 150> presetNames {};
 
     KFilter filter[2];
     double sumK = 0, sumR = 0, blockPeak = 0;

@@ -22,7 +22,9 @@ BlockParamsPopup::BlockParamsPopup (TonexMidi::BlockIndex blockIdx,
         auto& sl = sliders[(size_t) i];
         sl.setSliderStyle (juce::Slider::LinearHorizontal);
         sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 42, 20);
-        sl.setRange (0, 127, 1);
+        const int c = params[i].cc; // listy wyboru maja wlasny zakres
+        const bool position = (c == 13 || c == 22 || c == 31);
+        sl.setRange (0, c == 33 ? 4 : c == 85 ? 5 : c == 3 ? 1 : 127, position ? 127 : 1);
         sl.setValue (params[i].defaultVal, juce::dontSendNotification);
         const int cc = params[i].cc;
         sl.onValueChange = [this, cc, &sl]
@@ -159,7 +161,6 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
                 volumeKnown = true;
                 matchDone = false;
                 stopMatch ("Recznie");
-                if (currentPreset >= 0) proc.setSavedPresetVolume (currentPreset, v);
             }
             sendCc (TonexMidi::params[i].cc, v);
         };
@@ -201,23 +202,27 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
     addAndMakeVisible (syncButton);
     syncButton.onClick = [this]
     {
-        for (int i = 0; i < TonexMidi::NumParams; ++i)
-            sendCc (TonexMidi::params[i].cc, (int) paramKnobs[(size_t) i].getValue());
-        for (int i = 0; i < TonexMidi::NumBlocks; ++i)
-            sendCc (TonexMidi::blocks[i].cc, blockButtons[(size_t) i].getToggleState() ? 127 : 0);
-        status = "Wyslano SYNC do Toneksa";
+        juce::Component::SafePointer<TonexVolCalibratorAudioProcessorEditor> safe (this);
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, "SYNC",
+            "Nadpisze parametry aktualnego presetu wartosciami z okna. Kontynuowac?", "Wyslij", "Anuluj", this,
+            juce::ModalCallbackFunction::create ([safe] (int ok)
+            {
+                if (ok == 0 || safe == nullptr) return;
+                safe->sendAll();
+            }));
     };
 
     addAndMakeVisible (resetChainButton);
     resetChainButton.onClick = [this]
     {
-        for (int i = 0; i < TonexMidi::NumBlocks; ++i)
-        {
-            blockButtons[(size_t) i].setToggleState (false, juce::dontSendNotification);
-            proc.blockStates[i].store (false, std::memory_order_relaxed);
-            sendCc (TonexMidi::blocks[i].cc, 0);
-        }
-        status = "Wylaczono wszystkie bloki FX";
+        juce::Component::SafePointer<TonexVolCalibratorAudioProcessorEditor> safe (this);
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, "RESET CHAIN",
+            "Wylaczy wszystkie bloki efektow w presecie. Kontynuowac?", "Wyslij", "Anuluj", this,
+            juce::ModalCallbackFunction::create ([safe] (int ok)
+            {
+                if (ok == 0 || safe == nullptr) return;
+                safe->resetChain();
+            }));
     };
 
     applyTheme (static_cast<SkinTheme> (proc.skinTheme.load()));
@@ -339,25 +344,18 @@ void TonexVolCalibratorAudioProcessorEditor::timerCallback()
 
         if (evt.type == 1)
         {
-            const int pc = evt.d1;
+            const int pc = bankMsb * 128 + evt.d1;
             stopMatch ({});
             matchDone = false;
             currentPreset = pc;
             proc.restartMeasure();
 
-            const int saved = proc.getSavedPresetVolume (pc);
-            if (saved >= 0)
-            {
-                paramKnobs[TonexMidi::ModelVol].setValue (saved, juce::dontSendNotification);
-                paramValueLabels[TonexMidi::ModelVol].setText (juce::String (saved * 10.0 / 127.0, 1), juce::dontSendNotification);
-                volumeKnown = true;
-                status = proc.getPresetLabel (pc) + " (pamiec: " + juce::String (saved * 10.0 / 127.0, 1) + ")";
-            }
-            else
-            {
-                volumeKnown = false;
-                status = proc.getPresetLabel (pc) + ", mierze...";
-            }
+            volumeKnown = false;
+            status = proc.getPresetLabel (pc) + ", mierze...";
+        }
+        else if (evt.type == 2 && evt.d1 == 0)
+        {
+            bankMsb = evt.d2;
         }
         else if (evt.type == 2 && ! matching)
         {
@@ -374,7 +372,6 @@ void TonexVolCalibratorAudioProcessorEditor::timerCallback()
                     if (i == TonexMidi::ModelVol)
                     {
                         volumeKnown = true;
-                        if (currentPreset >= 0) proc.setSavedPresetVolume (currentPreset, ccVal);
                     }
                 }
             }
@@ -394,6 +391,26 @@ void TonexVolCalibratorAudioProcessorEditor::timerCallback()
     if (matching) matchStep();
     matchButton.setButtonText (matching ? "PRZERWIJ" : "DOPASUJ MODEL.VOL");
     repaint();
+}
+
+void TonexVolCalibratorAudioProcessorEditor::sendAll()
+{
+        for (int i = 0; i < TonexMidi::NumParams; ++i)
+            sendCc (TonexMidi::params[i].cc, (int) paramKnobs[(size_t) i].getValue());
+        for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+            sendCc (TonexMidi::blocks[i].cc, blockButtons[(size_t) i].getToggleState() ? 127 : 0);
+        status = "Wyslano SYNC do Toneksa";
+}
+
+void TonexVolCalibratorAudioProcessorEditor::resetChain()
+{
+        for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+        {
+            blockButtons[(size_t) i].setToggleState (false, juce::dontSendNotification);
+            proc.blockStates[i].store (false, std::memory_order_relaxed);
+            sendCc (TonexMidi::blocks[i].cc, 0);
+        }
+        status = "Wylaczono wszystkie bloki FX";
 }
 
 void TonexVolCalibratorAudioProcessorEditor::sendCc (int cc, int value)
@@ -452,7 +469,6 @@ void TonexVolCalibratorAudioProcessorEditor::matchStep()
     if (std::abs (error) <= 1.0)
     {
         matchDone = true;
-        if (currentPreset >= 0) proc.setSavedPresetVolume (currentPreset, value);
         return stopMatch (peak > -0.5 ? "Gotowe (blisko przesteru!)" : "Gotowe");
     }
     if (++iteration >= 8)
@@ -478,7 +494,6 @@ void TonexVolCalibratorAudioProcessorEditor::matchStep()
     paramValueLabels[TonexMidi::ModelVol].setText (juce::String (next * 10.0 / 127.0, 1), juce::dontSendNotification);
     proc.paramValues[TonexMidi::ModelVol].store (next, std::memory_order_relaxed);
     sendVolume (next);
-    if (currentPreset >= 0) proc.setSavedPresetVolume (currentPreset, next);
     status = peak > -0.5 ? "Koryguje (uwaga: peak!)..." : "Koryguje, graj dalej...";
 }
 
@@ -565,7 +580,7 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("TONEX VOL CALIBRATOR", 18, 0, 230, 44, juce::Justification::centredLeft);
     g.setColour (juce::Colours::grey);
     g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    g.drawText ("v2.0.3", 218, 0, 70, 44, juce::Justification::centredLeft);
+    g.drawText (juce::String ("v") + JucePlugin_VersionString, 218, 0, 70, 44, juce::Justification::centredLeft);
 
     auto leftPanel  = juce::Rectangle<int> (16, 58, 464, 486);
     auto rightPanel = juce::Rectangle<int> (496, 58, 468, 486);

@@ -33,9 +33,9 @@ namespace TonexMidi
         { "BASS",       23, 64 },
         { "MID",        25, 64 },
         { "TREBLE",     28, 64 },
-        { "PRESENCE",   29, 64 },
-        { "DEPTH",      30, 64 },
-        { "MIX",        31, 64 },
+        { "PRESENCE",   106, 64 },
+        { "DEPTH",      107, 64 },
+        { "MIX",        104, 64 },
         { "MODEL VOL", 103, 64 }
     };
 
@@ -71,21 +71,21 @@ namespace TonexMidi
         };
         static constexpr BlockSubParam modParams[] = {
             { "Type",      33, 0  },
-            { "Rate",      34, 64 },
-            { "Depth",     35, 64 },
+            { "Ch. Rate",  35, 64 },
+            { "Ch. Depth", 36, 64 },
             { "Position",  31, 127 }
         };
         static constexpr BlockSubParam delayParams[] = {
             { "Type",      3,  0  },
-            { "Time",      4,  64 },
-            { "Feedback",  5,  64 },
-            { "Mix",       6,  64 }
+            { "Dig. Time", 5,  64 },
+            { "Dig. Fdbk", 6,  64 },
+            { "Dig. Mix",  8,  64 }
         };
         static constexpr BlockSubParam revParams[] = {
             { "Type",      85, 0  },
-            { "Time",      76, 64 },
-            { "Pre-Delay", 77, 32 },
-            { "Mix",       79, 64 }
+            { "Plate Time",76, 64 },
+            { "Plate Pre", 77, 32 },
+            { "Plate Mix", 79, 64 }
         };
 
         switch (block)
@@ -110,9 +110,10 @@ namespace TonexMidi
         {
             case 1:   return "Delay Position";
             case 3:   return "Delay Type";
-            case 4:   return "Delay Time";
-            case 5:   return "Delay Feedback";
-            case 6:   return "Delay Mix";
+            case 4:   return "Delay Sync";
+            case 5:   return "Delay Time";
+            case 6:   return "Delay Feedback";
+            case 8:   return "Delay Mix";
             case 13:  return "Gate Position";
             case 15:  return "Gate Threshold";
             case 16:  return "Gate Release";
@@ -122,8 +123,9 @@ namespace TonexMidi
             case 21:  return "Comp Attack";
             case 22:  return "Comp Position";
             case 33:  return "Mod Type";
-            case 34:  return "Mod Rate";
-            case 35:  return "Mod Depth";
+            case 34:  return "Chorus Sync";
+            case 35:  return "Chorus Rate";
+            case 36:  return "Chorus Depth";
             case 76:  return "Reverb Time";
             case 77:  return "Reverb Pre-Delay";
             case 79:  return "Reverb Mix";
@@ -134,9 +136,9 @@ namespace TonexMidi
 
     inline juce::String formatBankPreset (int pc)
     {
-        const int bank = (pc / 3) + 1;
+        const int bank = pc / 3; // pedal liczy od 00A
         const char slot = static_cast<char> ('A' + (pc % 3));
-        return "Bank " + juce::String (bank) + juce::String::charToString (slot);
+        return "Bank " + juce::String (bank).paddedLeft ('0', 2) + juce::String::charToString (slot);
     }
 
     inline juce::String describeMidiMessage (int status, int data1, int data2)

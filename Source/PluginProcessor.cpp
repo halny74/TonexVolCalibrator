@@ -7,7 +7,6 @@ TonexVolCalibratorAudioProcessor::TonexVolCalibratorAudioProcessor()
                       .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
-    for (auto& v : presetVolumes) v.store (-1, std::memory_order_relaxed);
     for (auto& r : recent)        r.store (0.0f, std::memory_order_relaxed);
 
     for (int i = 0; i < TonexMidi::NumParams; ++i)
@@ -152,21 +151,9 @@ double TonexVolCalibratorAudioProcessor::computeRecentLufs() const
     return gated (snap.data(), 30, -0.691, -10.0);
 }
 
-int TonexVolCalibratorAudioProcessor::getSavedPresetVolume (int pc) const
-{
-    if (pc < 0 || pc >= 128) return -1;
-    return presetVolumes[(size_t) pc].load (std::memory_order_relaxed);
-}
-
-void TonexVolCalibratorAudioProcessor::setSavedPresetVolume (int pc, int ccValue)
-{
-    if (pc < 0 || pc >= 128) return;
-    presetVolumes[(size_t) pc].store (juce::jlimit (0, 127, ccValue), std::memory_order_relaxed);
-}
-
 juce::String TonexVolCalibratorAudioProcessor::getPresetLabel (int pc) const
 {
-    if (pc < 0 || pc >= 128) return "No Preset";
+    if (pc < 0 || pc >= 150) return "No Preset";
     const juce::ScopedLock sl (presetNameLock);
     const auto& n = presetNames[(size_t) pc];
     return n.isNotEmpty() ? (TonexMidi::formatBankPreset (pc) + " - " + n) : TonexMidi::formatBankPreset (pc);
@@ -174,7 +161,7 @@ juce::String TonexVolCalibratorAudioProcessor::getPresetLabel (int pc) const
 
 void TonexVolCalibratorAudioProcessor::setPresetLabel (int pc, const juce::String& label)
 {
-    if (pc < 0 || pc >= 128) return;
+    if (pc < 0 || pc >= 150) return;
     const juce::ScopedLock sl (presetNameLock);
     presetNames[(size_t) pc] = label.trim();
 }
@@ -187,17 +174,9 @@ void TonexVolCalibratorAudioProcessor::getStateInformation (juce::MemoryBlock& d
     xml.setAttribute ("midiChannel", midiChannel.load());
     xml.setAttribute ("skinTheme", skinTheme.load());
 
-    juce::String saved;
-    for (int i = 0; i < 128; ++i)
-    {
-        const int v = presetVolumes[(size_t) i].load (std::memory_order_relaxed);
-        if (v >= 0) saved << i << ":" << v << ",";
-    }
-    if (saved.isNotEmpty()) xml.setAttribute ("presetVolumes", saved);
-
     {
         const juce::ScopedLock sl (presetNameLock);
-        for (int i = 0; i < 128; ++i)
+        for (int i = 0; i < 150; ++i)
             if (presetNames[(size_t) i].isNotEmpty())
                 xml.setAttribute ("pname_" + juce::String (i), presetNames[(size_t) i]);
     }
@@ -219,22 +198,9 @@ void TonexVolCalibratorAudioProcessor::setStateInformation (const void* data, in
         midiChannel.store (juce::jlimit (1, 16, xml->getIntAttribute ("midiChannel", 1)));
         skinTheme.store (juce::jlimit (0, 2, xml->getIntAttribute ("skinTheme", 0)));
 
-        for (auto& v : presetVolumes) v.store (-1, std::memory_order_relaxed);
-        const auto saved = xml->getStringAttribute ("presetVolumes");
-        for (const auto& token : juce::StringArray::fromTokens (saved, ",", ""))
-        {
-            const int colon = token.indexOfChar (':');
-            if (colon > 0)
-            {
-                const int pc  = token.substring (0, colon).getIntValue();
-                const int val = token.substring (colon + 1).getIntValue();
-                setSavedPresetVolume (pc, val);
-            }
-        }
-
         {
             const juce::ScopedLock sl (presetNameLock);
-            for (int i = 0; i < 128; ++i)
+            for (int i = 0; i < 150; ++i)
                 presetNames[(size_t) i] = xml->getStringAttribute ("pname_" + juce::String (i), {});
         }
 

@@ -86,6 +86,8 @@ private:
     void openBlockPopup (TonexMidi::BlockIndex idx);
     void applyTheme (SkinTheme newTheme);
     void sendCc (int cc, int value);
+    void sendAll();
+    void resetChain();
     void sendVolume (int value);
     void startMatch();
     void stopMatch (const juce::String& message);
@@ -130,6 +132,7 @@ private:
     double startedAt = 0, previousLufs = 0, dbPerStep = 0.3;
     int previousValue = -1, iteration = 0;
     int currentPreset = -1;
+    int bankMsb = 0; // CC 0 przed Program Change
 
     // Kolejka zdarzen MIDI z watku wejsciowego (nie gubi szybkich CC/PC przy zmianie presetu)
     struct MidiEvt { int type; int d1; int d2; };

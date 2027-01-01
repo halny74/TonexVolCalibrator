@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
-project(TonexVolCalibrator VERSION 2.0.3)
+project(TonexVolCalibrator VERSION 2.0.4)
 
-set(APP_VERSION_LABEL "2.0.3")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -24,7 +23,7 @@ juce_add_plugin(TonexVolCalibrator
     PLUGIN_MANUFACTURER_CODE Cust
     PLUGIN_CODE BCal
     FORMATS VST3 Standalone
-    PRODUCT_NAME "Tonex Volume Calibrator"
+    PRODUCT_NAME "Tonex Volume Calibrator ${PROJECT_VERSION}"
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/app_icon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/app_icon.png"
 )
