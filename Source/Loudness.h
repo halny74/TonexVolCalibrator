@@ -1,7 +1,6 @@
 #pragma once
 #include <cmath>
 
-// Filtr K wg ITU-R BS.1770 (dowolna czestotliwosc probkowania)
 struct Biquad
 {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
@@ -42,8 +41,6 @@ inline double toDb (double power, double offset) noexcept
     return power > 1e-12 ? offset + 10.0 * std::log10 (power) : -120.0;
 }
 
-// Srednia z bramkowaniem. e = energie odcinkow 100 ms, okno 400 ms.
-// relativeDb = -10 (bramka wzgledna LUFS)
 inline double gated (const float* e, int n, double offset, double relativeDb) noexcept
 {
     if (n < 4) return -120.0;

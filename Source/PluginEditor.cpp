@@ -3,6 +3,58 @@
 
 static juce::String fmt (double v) { return v <= -70.0 ? juce::String ("--.-") : juce::String (v, 1); }
 
+BlockParamsPopup::BlockParamsPopup (TonexMidi::BlockIndex blockIdx,
+                                     std::function<void (int cc, int val)> sendCcFn,
+                                     const ThemePalette& pal)
+    : block (blockIdx), sendCc (std::move (sendCcFn)), palette (pal)
+{
+    const TonexMidi::BlockSubParam* params = nullptr;
+    count = TonexMidi::getBlockSubParams (block, params);
+
+    for (int i = 0; i < count; ++i)
+    {
+        auto& lbl = labels[(size_t) i];
+        lbl.setText (params[i].name, juce::dontSendNotification);
+        lbl.setColour (juce::Label::textColourId, palette.textMain);
+        lbl.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+        addAndMakeVisible (lbl);
+
+        auto& sl = sliders[(size_t) i];
+        sl.setSliderStyle (juce::Slider::LinearHorizontal);
+        sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 42, 20);
+        sl.setRange (0, 127, 1);
+        sl.setValue (params[i].defaultVal, juce::dontSendNotification);
+        const int cc = params[i].cc;
+        sl.onValueChange = [this, cc, &sl]
+        {
+            if (sendCc) sendCc (cc, (int) sl.getValue());
+        };
+        addAndMakeVisible (sl);
+    }
+    setSize (280, 44 + count * 34);
+}
+
+void BlockParamsPopup::paint (juce::Graphics& g)
+{
+    g.fillAll (palette.panelBg);
+    g.setColour (palette.panelBorder);
+    g.drawRect (getLocalBounds(), 1);
+    g.setColour (palette.textMain);
+    g.setFont (juce::FontOptions (12.5f, juce::Font::bold));
+    g.drawText (juce::String (TonexMidi::blocks[(int) block].name) + " - MIDI CC",
+                12, 8, getWidth() - 24, 22, juce::Justification::centredLeft);
+}
+
+void BlockParamsPopup::resized()
+{
+    for (int i = 0; i < count; ++i)
+    {
+        const int y = 38 + i * 34;
+        labels[(size_t) i].setBounds  (12, y, 88, 24);
+        sliders[(size_t) i].setBounds (104, y, getWidth() - 116, 24);
+    }
+}
+
 TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (TonexVolCalibratorAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p)
 {
@@ -15,9 +67,27 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
     addAndMakeVisible (measureButton);
     addAndMakeVisible (refButton);
     addAndMakeVisible (matchButton);
+    addAndMakeVisible (renamePresetBtn);
     addAndMakeVisible (midiBox);
     addAndMakeVisible (channelBox);
     addAndMakeVisible (inputBox);
+
+    renamePresetBtn.onClick = [this]
+    {
+        if (currentPreset < 0) { status = "Najpierw odbierz PC z pedalu"; return; }
+        auto* dlg = new juce::AlertWindow ("Nazwa presetu (" + TonexMidi::formatBankPreset (currentPreset) + ")",
+                                            "TONEX nie wysyla nazw presetow po MIDI - mozesz je tu zapisac:",
+                                            juce::MessageBoxIconType::NoIcon);
+        dlg->addTextEditor ("name", proc.getPresetLabel (currentPreset).fromFirstOccurrenceOf (" - ", false, false));
+        dlg->addButton ("Zapisz", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        dlg->addButton ("Anuluj", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        dlg->enterModalState (true, juce::ModalCallbackFunction::create ([this, dlg] (int res)
+        {
+            if (res == 1 && currentPreset >= 0)
+                proc.setPresetLabel (currentPreset, dlg->getTextEditorContents ("name"));
+            delete dlg;
+        }), true);
+    };
 
     measureButton.onClick = [this] { stopMatch ({}); proc.toggleMeasure(); };
     refButton.onClick = [this]
@@ -121,6 +191,11 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
             sendCc (TonexMidi::blocks[i].cc, on ? 127 : 0);
         };
         addAndMakeVisible (btn);
+
+        auto& gear = blockGearButtons[(size_t) i];
+        gear.setButtonText (juce::CharPointer_UTF8 ("â")); // ⚙
+        gear.onClick = [this, i] { openBlockPopup (static_cast<TonexMidi::BlockIndex> (i)); };
+        addAndMakeVisible (gear);
     }
 
     addAndMakeVisible (syncButton);
@@ -147,15 +222,39 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
 
     applyTheme (static_cast<SkinTheme> (proc.skinTheme.load()));
     setSize (980, 560);
-    startTimerHz (15);
+    startTimerHz (20);
 }
 
 TonexVolCalibratorAudioProcessorEditor::~TonexVolCalibratorAudioProcessorEditor()
 {
     stopTimer();
+    activeCallout.reset();
     for (auto& k : paramKnobs) k.setLookAndFeel (nullptr);
     if (midiIn != nullptr) { midiIn->stop(); midiIn.reset(); }
     midi.reset();
+}
+
+juce::Font TonexVolCalibratorAudioProcessorEditor::getLcdFont (float height)
+{
+    // Preferuje czcionki segmentowe/LCD jesli sa zainstalowane, z bezpiecznym fallbackiem monospace
+    const auto families = juce::Font::findFonts (juce::FontDescription {});
+    juce::ignoreUnused (families);
+    for (const auto& candidate : { "DSEG7 Classic", "DS-Digital", "Quartz MS", "Consolas" })
+    {
+        juce::Font f (juce::FontOptions (candidate, height, juce::Font::bold));
+        if (f.getTypefaceName().containsIgnoreCase (candidate) || juce::String (candidate) == "Consolas")
+            return f;
+    }
+    return juce::Font (juce::FontOptions (height, juce::Font::bold));
+}
+
+void TonexVolCalibratorAudioProcessorEditor::openBlockPopup (TonexMidi::BlockIndex idx)
+{
+    const auto pal = getPalette (static_cast<SkinTheme> (proc.skinTheme.load()));
+    auto content = std::make_unique<BlockParamsPopup> (idx, [this] (int cc, int v) { sendCc (cc, v); }, pal);
+    auto target = blockGearButtons[(size_t) idx].getScreenBounds();
+    activeCallout = std::make_unique<juce::CallOutBox> (std::move (content), target, nullptr);
+    activeCallout->setDismissalMouseClicksAreAlwaysCallback (true);
 }
 
 void TonexVolCalibratorAudioProcessorEditor::applyTheme (SkinTheme newTheme)
@@ -178,10 +277,12 @@ void TonexVolCalibratorAudioProcessorEditor::applyTheme (SkinTheme newTheme)
     styleBtn (measureButton);
     styleBtn (refButton);
     styleBtn (matchButton, true);
+    styleBtn (renamePresetBtn);
     styleBtn (syncButton);
     styleBtn (resetChainButton);
 
-    for (auto& b : blockButtons) styleBtn (b);
+    for (auto& b : blockButtons)     styleBtn (b);
+    for (auto& g : blockGearButtons) styleBtn (g);
 
     skinWhiteBtn.setColour (juce::TextButton::buttonColourId, juce::Colour (0xfff4f5f7));
     skinWhiteBtn.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff111827));
@@ -210,65 +311,85 @@ void TonexVolCalibratorAudioProcessorEditor::handleIncomingMidiMessage (juce::Mi
     lastRxD2.store (m.getRawDataSize() > 2 ? d[2] : 0, std::memory_order_relaxed);
     rxCount.fetch_add (1, std::memory_order_relaxed);
 
+    MidiEvt evt { 0, 0, 0 };
     if (m.isProgramChange())
-        receivedPreset.store (m.getProgramChangeNumber(), std::memory_order_relaxed);
+        evt = { 1, m.getProgramChangeNumber(), 0 };
     else if (m.isController())
+        evt = { 2, m.getControllerNumber(), m.getControllerValue() };
+    else
+        return;
+
+    const juce::ScopedLock sl (midiQueueLock);
+    const int next = (queueHead + 1) % (int) midiQueue.size();
+    if (next != queueTail)
     {
-        receivedCcNum.store (m.getControllerNumber(), std::memory_order_relaxed);
-        receivedCcVal.store (m.getControllerValue(), std::memory_order_relaxed);
+        midiQueue[(size_t) queueHead] = evt;
+        queueHead = next;
     }
 }
 
 void TonexVolCalibratorAudioProcessorEditor::timerCallback()
 {
-    const int pc = receivedPreset.exchange (-1, std::memory_order_relaxed);
-    if (pc >= 0)
+    // Odbierz wszystkie oczekujace komunikaty MIDI (nie gubi CC przychodzacych tuz po PC)
+    while (true)
     {
-        stopMatch ({});
-        matchDone = false;
-        currentPreset = pc;
-        proc.restartMeasure();
-
-        const int saved = proc.getSavedPresetVolume (pc);
-        if (saved >= 0)
+        MidiEvt evt { 0, 0, 0 };
         {
-            paramKnobs[TonexMidi::ModelVol].setValue (saved, juce::dontSendNotification);
-            paramValueLabels[TonexMidi::ModelVol].setText (juce::String (saved * 10.0 / 127.0, 1), juce::dontSendNotification);
-            volumeKnown = true;
-            status = TonexMidi::formatBankPreset (pc) + " (pamiec: " + juce::String (saved * 10.0 / 127.0, 1) + ")";
+            const juce::ScopedLock sl (midiQueueLock);
+            if (queueTail == queueHead) break;
+            evt = midiQueue[(size_t) queueTail];
+            queueTail = (queueTail + 1) % (int) midiQueue.size();
         }
-        else
-        {
-            volumeKnown = false;
-            status = TonexMidi::formatBankPreset (pc) + ", mierze...";
-        }
-    }
 
-    const int ccNum = receivedCcNum.exchange (-1, std::memory_order_relaxed);
-    const int ccVal = receivedCcVal.exchange (-1, std::memory_order_relaxed);
-    if (ccNum >= 0 && ccVal >= 0 && ! matching)
-    {
-        for (int i = 0; i < TonexMidi::NumParams; ++i)
+        if (evt.type == 1)
         {
-            if (TonexMidi::params[i].cc == ccNum)
+            const int pc = evt.d1;
+            stopMatch ({});
+            matchDone = false;
+            currentPreset = pc;
+            proc.restartMeasure();
+
+            const int saved = proc.getSavedPresetVolume (pc);
+            if (saved >= 0)
             {
-                paramKnobs[(size_t) i].setValue (ccVal, juce::dontSendNotification);
-                paramValueLabels[(size_t) i].setText (juce::String (ccVal * 10.0 / 127.0, 1), juce::dontSendNotification);
-                proc.paramValues[i].store (ccVal, std::memory_order_relaxed);
-                if (i == TonexMidi::ModelVol)
-                {
-                    volumeKnown = true;
-                    if (currentPreset >= 0) proc.setSavedPresetVolume (currentPreset, ccVal);
-                }
+                paramKnobs[TonexMidi::ModelVol].setValue (saved, juce::dontSendNotification);
+                paramValueLabels[TonexMidi::ModelVol].setText (juce::String (saved * 10.0 / 127.0, 1), juce::dontSendNotification);
+                volumeKnown = true;
+                status = proc.getPresetLabel (pc) + " (pamiec: " + juce::String (saved * 10.0 / 127.0, 1) + ")";
+            }
+            else
+            {
+                volumeKnown = false;
+                status = proc.getPresetLabel (pc) + ", mierze...";
             }
         }
-        for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+        else if (evt.type == 2 && ! matching)
         {
-            if (TonexMidi::blocks[i].cc == ccNum)
+            const int ccNum = evt.d1;
+            const int ccVal = evt.d2;
+
+            for (int i = 0; i < TonexMidi::NumParams; ++i)
             {
-                const bool on = (ccVal >= 64);
-                blockButtons[(size_t) i].setToggleState (on, juce::dontSendNotification);
-                proc.blockStates[i].store (on, std::memory_order_relaxed);
+                if (TonexMidi::params[i].cc == ccNum)
+                {
+                    paramKnobs[(size_t) i].setValue (ccVal, juce::dontSendNotification);
+                    paramValueLabels[(size_t) i].setText (juce::String (ccVal * 10.0 / 127.0, 1), juce::dontSendNotification);
+                    proc.paramValues[i].store (ccVal, std::memory_order_relaxed);
+                    if (i == TonexMidi::ModelVol)
+                    {
+                        volumeKnown = true;
+                        if (currentPreset >= 0) proc.setSavedPresetVolume (currentPreset, ccVal);
+                    }
+                }
+            }
+            for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+            {
+                if (TonexMidi::blocks[i].cc == ccNum)
+                {
+                    const bool on = (ccVal >= 64);
+                    blockButtons[(size_t) i].setToggleState (on, juce::dontSendNotification);
+                    proc.blockStates[i].store (on, std::memory_order_relaxed);
+                }
             }
         }
     }
@@ -373,7 +494,7 @@ void TonexVolCalibratorAudioProcessorEditor::drawThinMeter (juce::Graphics& g, j
     g.setColour (pal.panelBorder);
     g.drawRoundedRectangle (bounds.toFloat(), 6.0f, 1.0f);
 
-    constexpr int numBars = 41; // -20 .. +20
+    constexpr int numBars = 41;
     const float gap = 1.5f;
     const float innerX = bounds.getX() + 10.0f;
     const float innerW = bounds.getWidth() - 20.0f;
@@ -404,7 +525,6 @@ void TonexVolCalibratorAudioProcessorEditor::drawThinMeter (juce::Graphics& g, j
         g.fillRoundedRectangle (x, barY, barW, barH, 1.2f);
     }
 
-    // Podzialka co 5
     g.setColour (pal.textSub);
     g.setFont (juce::FontOptions (10.0f));
     const int labelY = bounds.getBottom() + 2;
@@ -449,7 +569,7 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("TONEX VOL CALIBRATOR", 18, 0, 230, 44, juce::Justification::centredLeft);
     g.setColour (juce::Colours::grey);
     g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    g.drawText ("v2.0.2", 218, 0, 70, 44, juce::Justification::centredLeft);
+    g.drawText ("v2.0.3", 218, 0, 70, 44, juce::Justification::centredLeft);
 
     auto leftPanel  = juce::Rectangle<int> (16, 58, 464, 486);
     auto rightPanel = juce::Rectangle<int> (496, 58, 468, 486);
@@ -468,7 +588,7 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("TONEX PARAMETERS (MANUAL CC)", rightPanel.getX() + 18, rightPanel.getY() + 10, 280, 20, juce::Justification::centredLeft);
     g.drawText ("EFFECTS / BLOCKS", rightPanel.getX() + 18, rightPanel.getY() + 318, 220, 20, juce::Justification::centredLeft);
 
-    // Ekran LCD z rozjasnionymi niepodswietlonymi segmentami
+    // Czysty ekran LCD (bez wygaszonych "88")
     auto lcd = juce::Rectangle<int> (leftPanel.getX() + 16, leftPanel.getY() + 36, leftPanel.getWidth() - 32, 76);
     g.setColour (pal.lcdBg);
     g.fillRoundedRectangle (lcd.toFloat(), 8.0f);
@@ -482,28 +602,23 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     const bool valid = now > -70.0 && refL > -70.0;
     const double d = now - refL;
 
-    g.setColour (pal.lcdUnlit);
-    g.setFont (juce::FontOptions (38.0f, juce::Font::bold));
-    g.drawText ("88", lcd.withTrimmedBottom (18).removeFromLeft (90), juce::Justification::centred);
-    g.drawText ("88", lcd.withTrimmedBottom (18).removeFromRight (90), juce::Justification::centred);
-
-    g.setColour (! valid ? pal.lcdUnlit.brighter (0.18f)
+    g.setColour (! valid ? pal.lcdUnlit.brighter (0.25f)
                  : std::abs (d) <= 1.0 ? pal.lcdLitGreen
                  : std::abs (d) <= 3.0 ? pal.lcdLitAmber
                                        : pal.lcdLitRed);
     const juce::String deltaStr = valid ? ((d >= 0 ? "+" : "") + juce::String (d, 1) + " LU") : juce::String ("--.- LU");
+    g.setFont (getLcdFont (40.0f));
     g.drawText (deltaStr, lcd.withTrimmedBottom (18), juce::Justification::centred);
 
-    g.setColour (pal.lcdLitAmber.withAlpha (0.85f));
+    g.setColour (pal.lcdLitAmber.withAlpha (0.90f));
     g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-    const juce::String presetStr = (currentPreset >= 0) ? TonexMidi::formatBankPreset (currentPreset) : "No Preset";
+    const juce::String presetStr = proc.getPresetLabel (currentPreset);
     g.drawText ("TARGET: " + fmt (refL) + " LUFS   |   " + presetStr,
                 lcd.withTop (lcd.getBottom() - 22), juce::Justification::centred);
 
     auto meterRect = juce::Rectangle<int> (leftPanel.getX() + 16, lcd.getBottom() + 12, leftPanel.getWidth() - 32, 30);
     drawThinMeter (g, meterRect, d, valid, pal);
 
-    // Diody stanu GRAJ / GOTOWE
     const juce::String grajLabel = matching
         ? ("GRAJ (proba " + juce::String (iteration + 1) + "/8)")
         : "GRAJ";
@@ -513,7 +628,6 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
                        "GOTOWE", pal.lcdLitGreen, matchDone && ! matching, pal);
 
     int ty = meterRect.getBottom() + 68;
-    g.setColour (pal.textMain);
     g.setFont (juce::FontOptions (12.8f));
     auto rowTxt = [&] (const juce::String& s, juce::Colour col)
     {
@@ -555,7 +669,8 @@ void TonexVolCalibratorAudioProcessorEditor::resized()
     auto leftW = 432;
     midiBox.setBounds       (leftX, 342, leftW - 108, 28);
     channelBox.setBounds    (leftX + leftW - 100, 342, 100, 28);
-    inputBox.setBounds      (leftX, 376, leftW, 28);
+    inputBox.setBounds      (leftX, 376, leftW - 76, 28);
+    renamePresetBtn.setBounds (leftX + leftW - 68, 376, 68, 28);
 
     measureButton.setBounds (leftX, 412, (leftW - 10) / 2, 34);
     refButton.setBounds     (leftX + (leftW - 10) / 2 + 10, 412, (leftW - 10) / 2, 34);
@@ -585,12 +700,16 @@ void TonexVolCalibratorAudioProcessorEditor::resized()
     const int fxGap = 10;
     const int fxW = (rw - fxGap * 2) / 3;
     const int fxH = 38;
+    const int gearW = 28;
 
     for (int i = 0; i < TonexMidi::NumBlocks; ++i)
     {
         const int r = i / 3;
         const int c = i % 3;
-        blockButtons[(size_t) i].setBounds (rx + c * (fxW + fxGap), fxY + r * (fxH + 10), fxW, fxH);
+        const int bx = rx + c * (fxW + fxGap);
+        const int by = fxY + r * (fxH + 10);
+        blockButtons[(size_t) i].setBounds     (bx, by, fxW - gearW - 4, fxH);
+        blockGearButtons[(size_t) i].setBounds (bx + fxW - gearW, by, gearW, fxH);
     }
 
     resetChainButton.setBounds (rx + 2 * (fxW + fxGap), fxY + (fxH + 10), fxW, fxH);

@@ -9,7 +9,7 @@
 class TonexVolCalibratorAudioProcessor : public juce::AudioProcessor
 {
 public:
-    static constexpr int maxBlocks = 3000; // 5 minut po 100 ms
+    static constexpr int maxBlocks = 3000;
 
     TonexVolCalibratorAudioProcessor();
 
@@ -46,6 +46,9 @@ public:
     int getSavedPresetVolume (int pc) const;
     void setSavedPresetVolume (int pc, int ccValue);
 
+    juce::String getPresetLabel (int pc) const;
+    void setPresetLabel (int pc, const juce::String& label);
+
     std::atomic<int> paramValues[TonexMidi::NumParams];
     std::atomic<bool> blockStates[TonexMidi::NumBlocks];
 
@@ -68,6 +71,8 @@ private:
     std::atomic<float> livePeakDb { -120.0f }, measuredPeakDb { -120.0f };
 
     std::array<std::atomic<int>, 128> presetVolumes {};
+    mutable juce::CriticalSection presetNameLock;
+    std::array<juce::String, 128> presetNames {};
 
     KFilter filter[2];
     double sumK = 0, sumR = 0, blockPeak = 0;

@@ -49,6 +49,24 @@ public:
     }
 };
 
+class BlockParamsPopup : public juce::Component
+{
+public:
+    BlockParamsPopup (TonexMidi::BlockIndex blockIdx,
+                      std::function<void (int cc, int val)> sendCcFn,
+                      const ThemePalette& pal);
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    TonexMidi::BlockIndex block;
+    std::function<void (int cc, int val)> sendCc;
+    ThemePalette palette;
+    std::array<juce::Slider, 4> sliders;
+    std::array<juce::Label, 4> labels;
+    int count = 0;
+};
+
 class TonexVolCalibratorAudioProcessorEditor : public juce::AudioProcessorEditor,
                                                private juce::Timer,
                                                private juce::MidiInputCallback
@@ -64,6 +82,8 @@ private:
     void timerCallback() override;
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
 
+    static juce::Font getLcdFont (float height);
+    void openBlockPopup (TonexMidi::BlockIndex idx);
     void applyTheme (SkinTheme newTheme);
     void sendCc (int cc, int value);
     void sendVolume (int value);
@@ -85,13 +105,17 @@ private:
     juce::TextButton measureButton { "START / STOP" };
     juce::TextButton refButton { "ZAPISZ WZORZEC" };
     juce::TextButton matchButton { "DOPASUJ MODEL.VOL" };
+    juce::TextButton renamePresetBtn { "NAZWA" };
 
     std::array<juce::Slider, TonexMidi::NumParams> paramKnobs;
     std::array<juce::Label, TonexMidi::NumParams> paramLabels;
     std::array<juce::Label, TonexMidi::NumParams> paramValueLabels;
     std::array<juce::TextButton, TonexMidi::NumBlocks> blockButtons;
+    std::array<juce::TextButton, TonexMidi::NumBlocks> blockGearButtons;
     juce::TextButton syncButton { "SYNC" };
     juce::TextButton resetChainButton { "RESET CHAIN" };
+
+    std::unique_ptr<juce::CallOutBox> activeCallout;
 
     juce::Array<juce::MidiDeviceInfo> devices;
     juce::Array<juce::MidiDeviceInfo> inputs;
@@ -107,9 +131,11 @@ private:
     int previousValue = -1, iteration = 0;
     int currentPreset = -1;
 
-    std::atomic<int> receivedPreset { -1 };
-    std::atomic<int> receivedCcNum { -1 };
-    std::atomic<int> receivedCcVal { -1 };
+    // Kolejka zdarzen MIDI z watku wejsciowego (nie gubi szybkich CC/PC przy zmianie presetu)
+    struct MidiEvt { int type; int d1; int d2; };
+    juce::CriticalSection midiQueueLock;
+    std::array<MidiEvt, 256> midiQueue {};
+    int queueHead = 0, queueTail = 0;
     std::atomic<int> lastRxStatus { 0 }, lastRxD1 { 0 }, lastRxD2 { 0 }, rxCount { 0 };
     std::unique_ptr<juce::MidiInput> midiIn;
 };

@@ -32,72 +32,34 @@ inline ThemePalette getPalette (SkinTheme theme)
     {
         case SkinTheme::Black:
             return {
-                juce::Colour (0xff15171b), // headerBg
-                juce::Colour (0xff1d2026), // chassisBg
-                juce::Colour (0xff252932), // panelBg
-                juce::Colour (0xff3a404d), // panelBorder
-                juce::Colour (0xfff3f4f6), // textMain
-                juce::Colour (0xff9ca3af), // textSub
-                juce::Colour (0xff3b82f6), // accent
-                juce::Colour (0xff313642), // buttonBg
-                juce::Colour (0xfff3f4f6), // buttonText
-                juce::Colour (0xff2d313b), // knobBody
-                juce::Colour (0xff14161a), // knobRing
-                juce::Colour (0xffe5e7eb), // knobTick
-                juce::Colour (0xff0b0c0e), // lcdBg
-                juce::Colour (0xff2b261b), // lcdUnlit (jasniejsze, ale nadal dyskretne)
-                juce::Colour (0xfff59e0b), // lcdLitAmber
-                juce::Colour (0xff22c55e), // lcdLitGreen
-                juce::Colour (0xffef4444), // lcdLitRed
-                juce::Colour (0xff16191f), // logBg
-                juce::Colour (0xff38bdf8)  // logText
+                juce::Colour (0xff15171b), juce::Colour (0xff1d2026), juce::Colour (0xff252932),
+                juce::Colour (0xff3a404d), juce::Colour (0xfff3f4f6), juce::Colour (0xff9ca3af),
+                juce::Colour (0xff3b82f6), juce::Colour (0xff313642), juce::Colour (0xfff3f4f6),
+                juce::Colour (0xff2d313b), juce::Colour (0xff14161a), juce::Colour (0xffe5e7eb),
+                juce::Colour (0xff0b0c0e), juce::Colour (0xff2b261b), juce::Colour (0xfff59e0b),
+                juce::Colour (0xff22c55e), juce::Colour (0xffef4444), juce::Colour (0xff16191f),
+                juce::Colour (0xff38bdf8)
             };
-
         case SkinTheme::Silver:
             return {
-                juce::Colour (0xff2b2e33), // headerBg
-                juce::Colour (0xffcfd3da), // chassisBg
-                juce::Colour (0xffdfe2e8), // panelBg
-                juce::Colour (0xff9aa1ad), // panelBorder
-                juce::Colour (0xff181a1f), // textMain
-                juce::Colour (0xff4b5563), // textSub
-                juce::Colour (0xff1d4ed8), // accent
-                juce::Colour (0xffc5cad3), // buttonBg
-                juce::Colour (0xff181a1f), // buttonText
-                juce::Colour (0xffebedf1), // knobBody
-                juce::Colour (0xff8a919c), // knobRing
-                juce::Colour (0xff1f2937), // knobTick
-                juce::Colour (0xff0b0c0e), // lcdBg
-                juce::Colour (0xff2b261b), // lcdUnlit
-                juce::Colour (0xfff59e0b), // lcdLitAmber
-                juce::Colour (0xff22c55e), // lcdLitGreen
-                juce::Colour (0xffef4444), // lcdLitRed
-                juce::Colour (0xffd2d6dd), // logBg
-                juce::Colour (0xff0369a1)  // logText
+                juce::Colour (0xff2b2e33), juce::Colour (0xffcfd3da), juce::Colour (0xffdfe2e8),
+                juce::Colour (0xff9aa1ad), juce::Colour (0xff181a1f), juce::Colour (0xff4b5563),
+                juce::Colour (0xff1d4ed8), juce::Colour (0xffc5cad3), juce::Colour (0xff181a1f),
+                juce::Colour (0xffebedf1), juce::Colour (0xff8a919c), juce::Colour (0xff1f2937),
+                juce::Colour (0xff0b0c0e), juce::Colour (0xff2b261b), juce::Colour (0xfff59e0b),
+                juce::Colour (0xff22c55e), juce::Colour (0xffef4444), juce::Colour (0xffd2d6dd),
+                juce::Colour (0xff0369a1)
             };
-
         case SkinTheme::White:
         default:
             return {
-                juce::Colour (0xff232529), // headerBg
-                juce::Colour (0xffeef0f3), // chassisBg
-                juce::Colour (0xfff8f9fb), // panelBg
-                juce::Colour (0xffcbd0d8), // panelBorder
-                juce::Colour (0xff181a1f), // textMain
-                juce::Colour (0xff525866), // textSub
-                juce::Colour (0xff2563eb), // accent
-                juce::Colour (0xffe5e8ed), // buttonBg
-                juce::Colour (0xff181a1f), // buttonText
-                juce::Colour (0xfff2f3f5), // knobBody
-                juce::Colour (0xffb8bec7), // knobRing
-                juce::Colour (0xff1f2329), // knobTick
-                juce::Colour (0xff0b0c0e), // lcdBg
-                juce::Colour (0xff2b261b), // lcdUnlit
-                juce::Colour (0xfff59e0b), // lcdLitAmber
-                juce::Colour (0xff22c55e), // lcdLitGreen
-                juce::Colour (0xffef4444), // lcdLitRed
-                juce::Colour (0xffe5e8ed), // logBg
-                juce::Colour (0xff0369a1)  // logText
+                juce::Colour (0xff232529), juce::Colour (0xffeef0f3), juce::Colour (0xfff8f9fb),
+                juce::Colour (0xffcbd0d8), juce::Colour (0xff181a1f), juce::Colour (0xff525866),
+                juce::Colour (0xff2563eb), juce::Colour (0xffe5e8ed), juce::Colour (0xff181a1f),
+                juce::Colour (0xfff2f3f5), juce::Colour (0xffb8bec7), juce::Colour (0xff1f2329),
+                juce::Colour (0xff0b0c0e), juce::Colour (0xff2b261b), juce::Colour (0xfff59e0b),
+                juce::Colour (0xff22c55e), juce::Colour (0xffef4444), juce::Colour (0xffe5e8ed),
+                juce::Colour (0xff0369a1)
             };
     }
 }

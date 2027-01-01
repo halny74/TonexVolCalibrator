@@ -3,8 +3,6 @@
 
 namespace TonexMidi
 {
-    // Domyslne numery CC dla pedalu TONEX.
-    // W razie roznic w firmware mozna je łatwo skorygowac w tym jednym miejscu.
     enum ParamIndex
     {
         Gain = 0,
@@ -49,6 +47,58 @@ namespace TonexMidi
         { "REVERB",     75, 0 }
     };
 
+    struct BlockSubParam
+    {
+        const char* name;
+        int cc;
+        int defaultVal;
+    };
+
+    // Podparametry otwierane przyciskiem zebatki przy kazdym bloku
+    inline int getBlockSubParams (BlockIndex block, const BlockSubParam*& outPtr)
+    {
+        static constexpr BlockSubParam ngParams[] = {
+            { "Threshold", 15, 64 },
+            { "Release",   16, 64 },
+            { "Depth",     17, 64 },
+            { "Position",  13, 0  }
+        };
+        static constexpr BlockSubParam compParams[] = {
+            { "Threshold", 19, 64 },
+            { "Gain",      20, 64 },
+            { "Attack",    21, 64 },
+            { "Position",  22, 0  }
+        };
+        static constexpr BlockSubParam modParams[] = {
+            { "Type",      33, 0  },
+            { "Rate",      34, 64 },
+            { "Depth",     35, 64 },
+            { "Position",  31, 127 }
+        };
+        static constexpr BlockSubParam delayParams[] = {
+            { "Type",      3,  0  },
+            { "Time",      4,  64 },
+            { "Feedback",  5,  64 },
+            { "Mix",       6,  64 }
+        };
+        static constexpr BlockSubParam revParams[] = {
+            { "Type",      85, 0  },
+            { "Time",      76, 64 },
+            { "Pre-Delay", 77, 32 },
+            { "Mix",       79, 64 }
+        };
+
+        switch (block)
+        {
+            case NoiseGate:  outPtr = ngParams;    return 4;
+            case Comp:       outPtr = compParams;  return 4;
+            case Modulation: outPtr = modParams;   return 4;
+            case Delay:      outPtr = delayParams; return 4;
+            case Reverb:     outPtr = revParams;   return 4;
+            default:         outPtr = nullptr;     return 0;
+        }
+    }
+
     inline juce::String getCcName (int cc)
     {
         for (const auto& p : params)
@@ -58,11 +108,26 @@ namespace TonexMidi
 
         switch (cc)
         {
-            case 0:   return "Bank Select MSB";
-            case 7:   return "Master Volume";
-            case 11:  return "Expression Pedal";
-            case 32:  return "Bank Select LSB";
-            case 64:  return "Sustain / Tap";
+            case 1:   return "Delay Position";
+            case 3:   return "Delay Type";
+            case 4:   return "Delay Time";
+            case 5:   return "Delay Feedback";
+            case 6:   return "Delay Mix";
+            case 13:  return "Gate Position";
+            case 15:  return "Gate Threshold";
+            case 16:  return "Gate Release";
+            case 17:  return "Gate Depth";
+            case 19:  return "Comp Threshold";
+            case 20:  return "Comp Gain";
+            case 21:  return "Comp Attack";
+            case 22:  return "Comp Position";
+            case 33:  return "Mod Type";
+            case 34:  return "Mod Rate";
+            case 35:  return "Mod Depth";
+            case 76:  return "Reverb Time";
+            case 77:  return "Reverb Pre-Delay";
+            case 79:  return "Reverb Mix";
+            case 85:  return "Reverb Type";
             default:  return "Param CC " + juce::String (cc);
         }
     }

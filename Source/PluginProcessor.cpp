@@ -164,6 +164,21 @@ void TonexVolCalibratorAudioProcessor::setSavedPresetVolume (int pc, int ccValue
     presetVolumes[(size_t) pc].store (juce::jlimit (0, 127, ccValue), std::memory_order_relaxed);
 }
 
+juce::String TonexVolCalibratorAudioProcessor::getPresetLabel (int pc) const
+{
+    if (pc < 0 || pc >= 128) return "No Preset";
+    const juce::ScopedLock sl (presetNameLock);
+    const auto& n = presetNames[(size_t) pc];
+    return n.isNotEmpty() ? (TonexMidi::formatBankPreset (pc) + " - " + n) : TonexMidi::formatBankPreset (pc);
+}
+
+void TonexVolCalibratorAudioProcessor::setPresetLabel (int pc, const juce::String& label)
+{
+    if (pc < 0 || pc >= 128) return;
+    const juce::ScopedLock sl (presetNameLock);
+    presetNames[(size_t) pc] = label.trim();
+}
+
 void TonexVolCalibratorAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     juce::XmlElement xml ("TonexVolCalibratorState");
@@ -179,6 +194,13 @@ void TonexVolCalibratorAudioProcessor::getStateInformation (juce::MemoryBlock& d
         if (v >= 0) saved << i << ":" << v << ",";
     }
     if (saved.isNotEmpty()) xml.setAttribute ("presetVolumes", saved);
+
+    {
+        const juce::ScopedLock sl (presetNameLock);
+        for (int i = 0; i < 128; ++i)
+            if (presetNames[(size_t) i].isNotEmpty())
+                xml.setAttribute ("pname_" + juce::String (i), presetNames[(size_t) i]);
+    }
 
     for (int i = 0; i < TonexMidi::NumParams; ++i)
         xml.setAttribute ("param_" + juce::String (i), paramValues[i].load());
@@ -208,6 +230,12 @@ void TonexVolCalibratorAudioProcessor::setStateInformation (const void* data, in
                 const int val = token.substring (colon + 1).getIntValue();
                 setSavedPresetVolume (pc, val);
             }
+        }
+
+        {
+            const juce::ScopedLock sl (presetNameLock);
+            for (int i = 0; i < 128; ++i)
+                presetNames[(size_t) i] = xml->getStringAttribute ("pname_" + juce::String (i), {});
         }
 
         for (int i = 0; i < TonexMidi::NumParams; ++i)
