@@ -116,6 +116,7 @@ private:
     std::array<juce::TextButton, TonexMidi::NumBlocks> blockGearButtons;
     juce::TextButton syncButton { "SYNC" };
     juce::TextButton resetChainButton { "RESET CHAIN" };
+    juce::TextButton drawerButton { "MIDI / FX >>" };
 
     std::unique_ptr<juce::CallOutBox> activeCallout;
 
@@ -126,6 +127,7 @@ private:
     juce::String status { "Wybierz wyjscie MIDI" };
     juce::String lastTxText { "--" };
 
+    bool drawerOpen = false;
     bool matching = false;
     bool matchDone = false;
     bool volumeKnown = false;

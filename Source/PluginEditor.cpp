@@ -21,10 +21,65 @@ BlockParamsPopup::BlockParamsPopup (TonexMidi::BlockIndex blockIdx,
 
         auto& sl = sliders[(size_t) i];
         sl.setSliderStyle (juce::Slider::LinearHorizontal);
-        sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 42, 20);
+        sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 76, 20);
+        sl.setColour (juce::Slider::textBoxTextColourId, palette.textMain);
+        sl.setColour (juce::Slider::textBoxBackgroundColourId, palette.buttonBg);
+        sl.setColour (juce::Slider::textBoxOutlineColourId, palette.panelBorder);
+        sl.setColour (juce::Slider::trackColourId, palette.accent);
+        sl.setColour (juce::Slider::backgroundColourId, palette.panelBorder);
+        sl.setColour (juce::Slider::thumbColourId, palette.accent);
+
         const int c = params[i].cc; // listy wyboru maja wlasny zakres
         const bool position = (c == 13 || c == 22 || c == 31);
         sl.setRange (0, c == 33 ? 4 : c == 85 ? 5 : c == 3 ? 1 : 127, position ? 127 : 1);
+
+        sl.textFromValueFunction = [c] (double v) -> juce::String
+        {
+            const double norm = v / 127.0;
+            switch (c)
+            {
+                // NOISE GATE
+                case 15: return juce::String (-100.0 + norm * 100.0, 0) + " dB";
+                case 16: return juce::String (5.0 + norm * 495.0, 0) + " ms";
+                case 17: return juce::String (-20.0 + norm * 120.0, 0) + " dB";
+                case 13: return v >= 64.0 ? "POST" : "FIRST";
+
+                // COMP
+                case 19: return juce::String (0.0 - norm * 40.0, 0) + " dB";
+                case 20: return juce::String (-30.0 + norm * 40.0, 0) + " dB";
+                case 21: return juce::String (1.0 + norm * 50.0, 0) + " ms";
+                case 22: return v >= 64.0 ? "POST" : "PRE";
+
+                // DELAY
+                case 3:  return (int) v == 0 ? "DIGITAL" : "TAPE";
+                case 5:  return juce::String (norm * 1000.0, 0) + " ms";
+                case 6:  return juce::String (norm * 100.0, 0) + " %";
+                case 8:  return juce::String (norm * 100.0, 0) + " %";
+
+                // REVERB
+                case 85:
+                {
+                    static const char* revTypes[] = { "SPR 1", "SPR 2", "SPR 3", "SPR 4", "ROOM", "PLATE" };
+                    return revTypes[juce::jlimit (0, 5, (int) v)];
+                }
+                case 76: return juce::String (norm * 1000.0, 0);
+                case 77: return juce::String (norm * 500.0, 0) + " ms";
+                case 79: return juce::String (norm * 100.0, 0) + " %";
+
+                // MODULATION
+                case 33:
+                {
+                    static const char* modTypes[] = { "CHORUS", "TREM", "PHASER", "FLANGER", "ROTARY" };
+                    return modTypes[juce::jlimit (0, 4, (int) v)];
+                }
+                case 35: return juce::String (0.10 + norm * 9.90, 2) + " Hz";
+                case 36: return juce::String (norm * 100.0, 0) + " %";
+                case 31: return v >= 64.0 ? "POST" : "PRE";
+
+                default: return juce::String ((int) v);
+            }
+        };
+
         sl.setValue (params[i].defaultVal, juce::dontSendNotification);
         const int cc = params[i].cc;
         sl.onValueChange = [this, cc, &sl]
@@ -33,7 +88,7 @@ BlockParamsPopup::BlockParamsPopup (TonexMidi::BlockIndex blockIdx,
         };
         addAndMakeVisible (sl);
     }
-    setSize (280, 44 + count * 34);
+    setSize (320, 44 + count * 34);
 }
 
 void BlockParamsPopup::paint (juce::Graphics& g)
@@ -52,8 +107,8 @@ void BlockParamsPopup::resized()
     for (int i = 0; i < count; ++i)
     {
         const int y = 38 + i * 34;
-        labels[(size_t) i].setBounds  (12, y, 88, 24);
-        sliders[(size_t) i].setBounds (104, y, getWidth() - 116, 24);
+        labels[(size_t) i].setBounds  (12, y, 92, 24);
+        sliders[(size_t) i].setBounds (108, y, getWidth() - 120, 24);
     }
 }
 
@@ -227,8 +282,19 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
             }));
     };
 
+    addAndMakeVisible (drawerButton);
+    drawerButton.setClickingTogglesState (true);
+    drawerButton.onClick = [this]
+    {
+        drawerOpen = drawerButton.getToggleState();
+        drawerButton.setButtonText (drawerOpen ? "MIDI / FX <<" : "MIDI / FX >>");
+        setSize (drawerOpen ? 980 : 496, 560);
+        resized();
+        repaint();
+    };
+
     applyTheme (static_cast<SkinTheme> (proc.skinTheme.load()));
-    setSize (980, 560);
+    setSize (496, 560);
     startTimerHz (20);
 }
 
@@ -283,6 +349,7 @@ void TonexVolCalibratorAudioProcessorEditor::applyTheme (SkinTheme newTheme)
     styleBtn (renamePresetBtn);
     styleBtn (syncButton);
     styleBtn (resetChainButton);
+    styleBtn (drawerButton);
 
     for (auto& b : blockButtons)     styleBtn (b);
     for (auto& g : blockGearButtons) styleBtn (g);
@@ -585,21 +652,28 @@ void TonexVolCalibratorAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText (juce::String ("v") + JucePlugin_VersionString, 218, 0, 70, 44, juce::Justification::centredLeft);
 
     auto leftPanel  = juce::Rectangle<int> (16, 58, 464, 486);
-    auto rightPanel = juce::Rectangle<int> (496, 58, 468, 486);
-
-    for (auto* r : { &leftPanel, &rightPanel })
-    {
-        g.setColour (pal.panelBg);
-        g.fillRoundedRectangle (r->toFloat(), 10.0f);
-        g.setColour (pal.panelBorder);
-        g.drawRoundedRectangle (r->toFloat(), 10.0f, 1.2f);
-    }
+    g.setColour (pal.panelBg);
+    g.fillRoundedRectangle (leftPanel.toFloat(), 10.0f);
+    g.setColour (pal.panelBorder);
+    g.drawRoundedRectangle (leftPanel.toFloat(), 10.0f, 1.2f);
 
     g.setColour (pal.textMain);
     g.setFont (juce::FontOptions (12.5f, juce::Font::bold));
     g.drawText ("CALIBRATION & MEASUREMENT", leftPanel.getX() + 18, leftPanel.getY() + 10, 300, 20, juce::Justification::centredLeft);
-    g.drawText ("TONEX PARAMETERS (MANUAL CC)", rightPanel.getX() + 18, rightPanel.getY() + 10, 280, 20, juce::Justification::centredLeft);
-    g.drawText ("EFFECTS / BLOCKS", rightPanel.getX() + 18, rightPanel.getY() + 318, 220, 20, juce::Justification::centredLeft);
+
+    if (drawerOpen)
+    {
+        auto rightPanel = juce::Rectangle<int> (496, 58, 468, 486);
+        g.setColour (pal.panelBg);
+        g.fillRoundedRectangle (rightPanel.toFloat(), 10.0f);
+        g.setColour (pal.panelBorder);
+        g.drawRoundedRectangle (rightPanel.toFloat(), 10.0f, 1.2f);
+
+        g.setColour (pal.textMain);
+        g.setFont (juce::FontOptions (12.5f, juce::Font::bold));
+        g.drawText ("TONEX PARAMETERS (MANUAL CC)", rightPanel.getX() + 18, rightPanel.getY() + 10, 280, 20, juce::Justification::centredLeft);
+        g.drawText ("EFFECTS / BLOCKS", rightPanel.getX() + 18, rightPanel.getY() + 318, 220, 20, juce::Justification::centredLeft);
+    }
 
     // Czysty ekran LCD (bez wygaszonych "88")
     auto lcd = juce::Rectangle<int> (leftPanel.getX() + 16, leftPanel.getY() + 36, leftPanel.getWidth() - 32, 76);
@@ -687,7 +761,7 @@ void TonexVolCalibratorAudioProcessorEditor::resized()
 
     measureButton.setBounds (leftX, 412, (leftW - 10) / 2, 34);
     refButton.setBounds     (leftX + (leftW - 10) / 2 + 10, 412, (leftW - 10) / 2, 34);
-    matchButton.setBounds   (leftX, 452, leftW, 38);
+    matchButton.setBounds   (leftX, 450, leftW, 38);
 
     const int rx = 512;
     const int rw = 436;
@@ -726,4 +800,20 @@ void TonexVolCalibratorAudioProcessorEditor::resized()
     }
 
     resetChainButton.setBounds (rx + 2 * (fxW + fxGap), fxY + (fxH + 10), fxW, fxH);
+
+    drawerButton.setBounds (leftX, 496, leftW, 30);
+
+    syncButton.setVisible (drawerOpen);
+    resetChainButton.setVisible (drawerOpen);
+    for (int i = 0; i < TonexMidi::NumParams; ++i)
+    {
+        paramKnobs[(size_t) i].setVisible (drawerOpen);
+        paramLabels[(size_t) i].setVisible (drawerOpen);
+        paramValueLabels[(size_t) i].setVisible (drawerOpen);
+    }
+    for (int i = 0; i < TonexMidi::NumBlocks; ++i)
+    {
+        blockButtons[(size_t) i].setVisible (drawerOpen);
+        blockGearButtons[(size_t) i].setVisible (drawerOpen);
+    }
 }
