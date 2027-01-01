@@ -236,9 +236,6 @@ TonexVolCalibratorAudioProcessorEditor::~TonexVolCalibratorAudioProcessorEditor(
 
 juce::Font TonexVolCalibratorAudioProcessorEditor::getLcdFont (float height)
 {
-    // Preferuje czcionki segmentowe/LCD jesli sa zainstalowane, z bezpiecznym fallbackiem monospace
-    const auto families = juce::Font::findFonts (juce::FontDescription {});
-    juce::ignoreUnused (families);
     for (const auto& candidate : { "DSEG7 Classic", "DS-Digital", "Quartz MS", "Consolas" })
     {
         juce::Font f (juce::FontOptions (candidate, height, juce::Font::bold));
@@ -254,7 +251,6 @@ void TonexVolCalibratorAudioProcessorEditor::openBlockPopup (TonexMidi::BlockInd
     auto content = std::make_unique<BlockParamsPopup> (idx, [this] (int cc, int v) { sendCc (cc, v); }, pal);
     auto target = blockGearButtons[(size_t) idx].getScreenBounds();
     activeCallout = std::make_unique<juce::CallOutBox> (std::move (content), target, nullptr);
-    activeCallout->setDismissalMouseClicksAreAlwaysCallback (true);
 }
 
 void TonexVolCalibratorAudioProcessorEditor::applyTheme (SkinTheme newTheme)
