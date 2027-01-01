@@ -77,17 +77,19 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
     renamePresetBtn.onClick = [this]
     {
         if (currentPreset < 0) { status = "Najpierw odbierz PC z pedalu"; return; }
+        juce::Component::SafePointer<TonexVolCalibratorAudioProcessorEditor> safe (this);
         auto* dlg = new juce::AlertWindow ("Nazwa presetu (" + TonexMidi::formatBankPreset (currentPreset) + ")",
                                             "TONEX nie wysyla nazw presetow po MIDI - mozesz je tu zapisac:",
                                             juce::MessageBoxIconType::NoIcon);
-        dlg->addTextEditor ("name", proc.getPresetLabel (currentPreset).fromFirstOccurrenceOf (" - ", false, false));
+        juce::Component::SafePointer<juce::AlertWindow> safeDlg (dlg);
+        const int presetIdx = currentPreset;
+        dlg->addTextEditor ("name", proc.getPresetLabel (presetIdx).fromFirstOccurrenceOf (" - ", false, false));
         dlg->addButton ("Zapisz", 1, juce::KeyPress (juce::KeyPress::returnKey));
         dlg->addButton ("Anuluj", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        dlg->enterModalState (true, juce::ModalCallbackFunction::create ([this, dlg] (int res)
+        dlg->enterModalState (true, juce::ModalCallbackFunction::create ([safe, safeDlg, presetIdx] (int res)
         {
-            if (res == 1 && currentPreset >= 0)
-                proc.setPresetLabel (currentPreset, dlg->getTextEditorContents ("name"));
-            delete dlg;
+            if (res == 1 && safe != nullptr && safeDlg != nullptr)
+                safe->proc.setPresetLabel (presetIdx, safeDlg->getTextEditorContents ("name"));
         }), true);
     };
 
@@ -194,7 +196,7 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
         addAndMakeVisible (btn);
 
         auto& gear = blockGearButtons[(size_t) i];
-        gear.setButtonText (juce::CharPointer_UTF8 ("â")); // ⚙
+        gear.setButtonText (juce::CharPointer_UTF8 (u8"\u2699"));
         gear.onClick = [this, i] { openBlockPopup (static_cast<TonexMidi::BlockIndex> (i)); };
         addAndMakeVisible (gear);
     }
