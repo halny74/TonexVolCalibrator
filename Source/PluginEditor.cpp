@@ -257,7 +257,7 @@ void TonexVolCalibratorAudioProcessorEditor::openBlockPopup (TonexMidi::BlockInd
     const auto pal = getPalette (static_cast<SkinTheme> (proc.skinTheme.load()));
     auto content = std::make_unique<BlockParamsPopup> (idx, [this] (int cc, int v) { sendCc (cc, v); }, pal);
     auto target = blockGearButtons[(size_t) idx].getScreenBounds();
-    activeCallout = std::make_unique<juce::CallOutBox> (std::move (content), target, nullptr);
+    juce::CallOutBox::launchAsynchronously (std::move (content), target, nullptr);
 }
 
 void TonexVolCalibratorAudioProcessorEditor::applyTheme (SkinTheme newTheme)
