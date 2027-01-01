@@ -196,7 +196,7 @@ TonexVolCalibratorAudioProcessorEditor::TonexVolCalibratorAudioProcessorEditor (
         addAndMakeVisible (btn);
 
         auto& gear = blockGearButtons[(size_t) i];
-        gear.setButtonText (juce::CharPointer_UTF8 (u8"\u2699"));
+	gear.setButtonText (juce::String::charToString (0x2699));
         gear.onClick = [this, i] { openBlockPopup (static_cast<TonexMidi::BlockIndex> (i)); };
         addAndMakeVisible (gear);
     }
